@@ -316,4 +316,5 @@
         <item quantity="few">n &gt; 1 ? dni : dzień</item>
     </plurals>
     <string name="confession_mark_confessed">Odbyłam/Odbyłem spowiedź</string>
+    <string name="category_devotional">nabożny</string>
 </resources>
