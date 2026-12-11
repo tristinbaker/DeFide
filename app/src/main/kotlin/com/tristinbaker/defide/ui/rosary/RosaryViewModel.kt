@@ -36,6 +36,37 @@ fun suggestedMysteryId(date: LocalDate = LocalDate.now()): String = when (date.d
     else /* WEDNESDAY, SUNDAY */         -> "glorious"
 }
 
+/** Session ID for a full Rosary: every set of mysteries prayed in order. */
+const val FULL_ROSARY_ID = "full"
+
+/** Mystery sets in a full Rosary, in order. The Traditional rite predates the Luminous mysteries. */
+fun fullRosarySetIds(rite: AppRite): List<String> = when (rite) {
+    AppRite.TRADITIONAL -> listOf("joyful", "sorrowful", "glorious")
+    else                -> listOf("joyful", "luminous", "sorrowful", "glorious")
+}
+
+/**
+ * Shape of one five-decade set of beads, so several sets can be spliced into a full Rosary:
+ * the opening prayers run once, each set contributes its decades, and the closing runs once.
+ */
+private data class SetLayout(
+    val setLength: Int,
+    val openingLen: Int,
+    val decadesLen: Int,
+    val setCount: Int = 1,
+) {
+    val closingStart: Int get() = openingLen + setCount * decadesLen
+
+    companion object {
+        fun of(set: List<MysteryBead>, setCount: Int = 1): SetLayout {
+            val announcements = set.indices.filter { set[it].prayerId == null && set[it].mysteryTitle != null }
+            if (announcements.size < 2) return SetLayout(set.size, set.size, 0)
+            val decadeLen = announcements[1] - announcements[0]
+            return SetLayout(set.size, announcements[0], decadeLen * announcements.size, setCount)
+        }
+    }
+}
+
 @HiltViewModel
 class RosaryViewModel @Inject constructor(
     private val repository: RosaryRepository,
@@ -79,8 +110,24 @@ class RosaryViewModel @Inject constructor(
 
     private var currentRosaryOrder: RosaryOrder = RosaryOrder.DOMINICAN
 
+    private var layout = SetLayout(0, 0, 0)
+
+    /** Which set's decades [step] belongs to: -1 for the opening, the last set for the closing. */
+    private fun lapOf(step: Int): Int = when {
+        step < layout.openingLen   -> -1
+        step < layout.closingStart -> (step - layout.openingLen) / layout.decadesLen
+        else                       -> layout.setCount - 1
+    }
+
+    /** Maps a step in a (possibly multi-set) session onto the equivalent step of a single set. */
+    private fun singleSetStep(step: Int): Int = when {
+        layout.setCount <= 1 || step < layout.openingLen -> step
+        step < layout.closingStart -> layout.openingLen + (step - layout.openingLen) % layout.decadesLen
+        else -> step - (layout.setCount - 1) * layout.decadesLen
+    }
+
     private fun physicalBeadForDominican(stepIndex: Int): Int {
-        val lastStep = _beads.value.lastIndex
+        val lastStep = layout.setLength - 1
         return when {
             stepIndex == 0         -> -1
             stepIndex in 1..4      -> stepIndex - 1
@@ -101,7 +148,7 @@ class RosaryViewModel @Inject constructor(
     }
 
     private fun physicalBeadForFatima(stepIndex: Int): Int {
-        val lastStep = _beads.value.lastIndex
+        val lastStep = layout.setLength - 1
         return when {
             stepIndex == 0                    -> -1
             stepIndex == 1                    -> 59
@@ -121,8 +168,8 @@ class RosaryViewModel @Inject constructor(
     }
 
     private fun physicalBeadFor(stepIndex: Int): Int = when (currentRosaryOrder) {
-        RosaryOrder.FATIMA    -> physicalBeadForFatima(stepIndex)
-        RosaryOrder.DOMINICAN -> physicalBeadForDominican(stepIndex)
+        RosaryOrder.FATIMA    -> physicalBeadForFatima(singleSetStep(stepIndex))
+        RosaryOrder.DOMINICAN -> physicalBeadForDominican(singleSetStep(stepIndex))
     }
 
     val currentPhysicalBead: StateFlow<Int> = _currentPosition
@@ -130,7 +177,14 @@ class RosaryViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), -1)
 
     val visitedPhysBeads: StateFlow<Set<Int>> = _currentPosition
-        .map { pos -> (0..pos).mapNotNull { physicalBeadFor(it).takeIf { it >= 0 } }.toSet() }
+        .map { pos ->
+            // In a full Rosary the beads go around once per set, so only count the current lap.
+            val lap = lapOf(pos)
+            (0..pos)
+                .filter { lapOf(it).let { l -> l == -1 || l == lap } }
+                .mapNotNull { physicalBeadFor(it).takeIf { it >= 0 } }
+                .toSet()
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     val rosaryOrder: StateFlow<RosaryOrder> = prefsRepository.preferences
@@ -246,20 +300,25 @@ class RosaryViewModel @Inject constructor(
         if (_beads.value.isNotEmpty()) return
         viewModelScope.launch {
             val prefs = prefsRepository.preferences.first()
+            val setIds = if (mysteryId == FULL_ROSARY_ID) fullRosarySetIds(prefs.appRite) else listOf(mysteryId)
             val variant = prefs.rosaryOrder.name.lowercase()
-            val beads = repository.getBeads(mysteryId, currentLanguage, variant)
-            if (beads.isNotEmpty()) {
-                _beads.value = beads
-            } else {
+            var sets = setIds.map { repository.getBeads(it, currentLanguage, variant) }
+            if (sets.any { it.isEmpty() }) {
                 currentRosaryOrder = RosaryOrder.DOMINICAN
-                _beads.value = repository.getBeads(mysteryId, currentLanguage, "dominican")
+                sets = setIds.map { repository.getBeads(it, currentLanguage, "dominican") }
+            }
+            val setLayout = SetLayout.of(sets.first(), setIds.size)
+            layout = setLayout
+            _beads.value = if (sets.size == 1) sets.first() else buildList {
+                addAll(sets.first().take(setLayout.openingLen))
+                sets.forEach { addAll(it.subList(setLayout.openingLen, setLayout.openingLen + setLayout.decadesLen)) }
+                addAll(sets.last().drop(setLayout.openingLen + setLayout.decadesLen))
             }
             // In Traditional mode, also load English beads for scripture/meditation
             if (prefs.appRite == AppRite.TRADITIONAL) {
                 val englishVariant = prefs.rosaryOrder.name.lowercase()
-                val enBeads = repository.getBeads(mysteryId, "en", englishVariant)
                 _englishBeads.value = _englishBeads.value.toMutableMap().apply {
-                    put(mysteryId, enBeads)
+                    setIds.forEach { put(it, repository.getBeads(it, "en", englishVariant)) }
                 }
             }
             _currentPosition.value = 0
@@ -275,6 +334,14 @@ class RosaryViewModel @Inject constructor(
     fun advance() = navigateTo(_currentPosition.value + 1)
 
     fun back() = navigateTo(_currentPosition.value - 1)
+
+    /** Jumps to the first step on [physBead] (-1 for the cross), staying within the current set if possible. */
+    fun jumpToBead(physBead: Int) {
+        val lap = lapOf(_currentPosition.value).coerceAtLeast(0)
+        val candidates = _beads.value.indices.filter { physicalBeadFor(it) == physBead }
+        val target = candidates.firstOrNull { lapOf(it) == lap } ?: candidates.firstOrNull() ?: return
+        if (target != _currentPosition.value) navigateTo(target)
+    }
 
     private fun navigateTo(target: Int) {
         if (target !in _beads.value.indices) return
@@ -321,7 +388,7 @@ class RosaryViewModel @Inject constructor(
         return if (isAnnouncement) {
             val rite = currentRite.value
             val english = if (rite == AppRite.TRADITIONAL) {
-                _englishBeads.value[_currentMysteryId.value]?.find { it.mysteryNumber == bead.mysteryNumber }
+                _englishBeads.value[bead.mysteryId]?.find { it.mysteryNumber == bead.mysteryNumber }
             } else null
             val title = english?.mysteryTitle ?: bead.mysteryTitle
             val scripture = english?.mysteryScripture ?: bead.mysteryScripture

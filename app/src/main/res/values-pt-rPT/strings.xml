@@ -117,6 +117,8 @@
     <!-- Rosary screen -->
     <string name="rosary_title">Terço</string>
     <string name="select_mystery">Selecionar um Mistério</string>
+    <string name="rosary_full_title">Rosário completo</string>
+    <string name="rosary_full_subtitle">Os %d mistérios, por ordem</string>
     <string name="today_mystery_prefix">✦ Hoje — %s</string>
     <string name="the_nth_mystery">O %s Mistério</string>
     <string name="ordinal_first">Primeiro</string>

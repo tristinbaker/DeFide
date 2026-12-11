@@ -106,6 +106,8 @@
     <string name="sin_streak_relapse_button">Taip, šiandien pasidaviau</string>
     <string name="rosary_title">Rožinis</string>
     <string name="select_mystery">Pasirinkti dalį</string>
+    <string name="rosary_full_title">Visas Rožinis</string>
+    <string name="rosary_full_subtitle">Visos %d paslaptys iš eilės</string>
     <string name="section_rosary">Rožinis</string>
     <string name="rosary_order_label">Rožinio eiga</string>
     <string name="rosary_order_dominican">Dominikoniškas</string>

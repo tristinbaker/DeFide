@@ -240,6 +240,8 @@
     <!-- Rosary screen -->
     <string name="rosary_title">Rosary</string>
     <string name="select_mystery">Select a Mystery</string>
+    <string name="rosary_full_title">Full Rosary</string>
+    <string name="rosary_full_subtitle">All %d mysteries, in order</string>
     <string name="section_rosary">Rosary</string>
     <string name="rosary_order_label">Rosary Order</string>
     <string name="rosary_order_dominican">Dominican</string>

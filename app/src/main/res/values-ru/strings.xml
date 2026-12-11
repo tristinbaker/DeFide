@@ -152,6 +152,8 @@
     <string name="sin_streak_relapse_button">Да, я поддался сегодня</string>
     <string name="rosary_title">Розарий</string>
     <string name="select_mystery">Выберите тайну</string>
+    <string name="rosary_full_title">Полный Розарий</string>
+    <string name="rosary_full_subtitle">Все %d таинств по порядку</string>
     <string name="section_rosary">Розарий</string>
     <string name="rosary_order_label">Порядок розария</string>
     <string name="rosary_order_dominican">Доминиканский</string>

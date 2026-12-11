@@ -242,6 +242,8 @@
     <string name="tag_st_joseph">San Giuseppe</string>
     <string name="rosary_title">Rosario</string>
     <string name="select_mystery">Seleziona un Mistero</string>
+    <string name="rosary_full_title">Rosario completo</string>
+    <string name="rosary_full_subtitle">Tutti i %d misteri, in ordine</string>
     <string name="section_rosary">Rosario</string>
     <string name="rosary_order_label">Ordine del Rosario</string>
     <string name="rosary_order_dominican">Dominicano</string>
