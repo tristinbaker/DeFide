@@ -313,3 +313,21 @@
     <string name="rosary_reminder_notification_text">Zeit, den heutigen Rosenkranz zu beten.</string>
     <string name="rosary_intention_in_design_label">Intention im Rosenkranz anzeigen</string>
 </resources>
+
+    <!-- Promises -->
+    <string name="nav_promises">Versprechen</string>
+    <string name="promises_title">Versprechen</string>
+    <string name="promises_empty">Versprich eine Buße, die Du aufopferst, wenn eine Gnade gewährt wird. Tippe auf +, um eines hinzuzufügen.</string>
+    <string name="promise_add">Versprechen hinzufügen</string>
+    <string name="promise_grace_label">Gnade</string>
+    <string name="promise_grace_hint">z. B. Mein Onkel wird vom Krebs geheilt</string>
+    <string name="promise_penance_label">Buße</string>
+    <string name="promise_penance_hint">z. B. Eine Treppe auf Knien hinaufsteigen</string>
+    <string name="promise_waiting">Warten auf die Gnade</string>
+    <string name="promise_received_on">Gnade empfangen am %s</string>
+    <string name="promise_mark_received">Gnade empfangen</string>
+    <string name="promise_mark_fulfilled">Buße erfüllt</string>
+    <string name="promise_fulfilled_title">Buße erfüllt?</string>
+    <string name="promise_fulfilled_text">Dieses Versprechen wird aus Deiner Liste entfernt. Gott sei Dank!</string>
+    <string name="promise_delete_title">Versprechen löschen?</string>
+    <string name="promise_delete_text">Dieses Versprechen wird endgültig entfernt.</string>

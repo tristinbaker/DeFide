@@ -12,6 +12,7 @@ import com.tristinbaker.defide.data.db.user.dao.ConfessionRecordDao
 import com.tristinbaker.defide.data.db.user.dao.FavoriteSaintDao
 import com.tristinbaker.defide.data.db.user.dao.NovenaProgressDao
 import com.tristinbaker.defide.data.db.user.dao.PrayerLogDao
+import com.tristinbaker.defide.data.db.user.dao.PromiseDao
 import com.tristinbaker.defide.data.db.user.dao.RosarySessionDao
 import com.tristinbaker.defide.data.db.user.dao.SinHabitDao
 import com.tristinbaker.defide.data.db.user.entity.BibleBookmarkEntity
@@ -22,6 +23,7 @@ import com.tristinbaker.defide.data.db.user.entity.ConfessionRecordEntity
 import com.tristinbaker.defide.data.db.user.entity.FavoriteSaintEntity
 import com.tristinbaker.defide.data.db.user.entity.NovenaProgressEntity
 import com.tristinbaker.defide.data.db.user.entity.PrayerLogEntity
+import com.tristinbaker.defide.data.db.user.entity.PromiseEntity
 import com.tristinbaker.defide.data.db.user.entity.RosarySessionEntity
 import com.tristinbaker.defide.data.db.user.entity.SinHabitEntity
 
@@ -37,8 +39,9 @@ import com.tristinbaker.defide.data.db.user.entity.SinHabitEntity
         ConfessionNoteEntity::class,
         ConfessionRecordEntity::class,
         SinHabitEntity::class,
+        PromiseEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class UserDatabase : RoomDatabase() {
@@ -52,6 +55,7 @@ abstract class UserDatabase : RoomDatabase() {
     abstract fun confessionNoteDao(): ConfessionNoteDao
     abstract fun confessionRecordDao(): ConfessionRecordDao
     abstract fun sinHabitDao(): SinHabitDao
+    abstract fun promiseDao(): PromiseDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -128,6 +132,21 @@ abstract class UserDatabase : RoomDatabase() {
                         `name` TEXT NOT NULL,
                         `created_at` INTEGER NOT NULL,
                         `last_relapse_at` INTEGER,
+                        PRIMARY KEY(`id`)
+                    )"""
+                )
+            }
+        }
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS `promises` (
+                        `id` TEXT NOT NULL,
+                        `grace` TEXT NOT NULL,
+                        `penance` TEXT NOT NULL,
+                        `created_at` INTEGER NOT NULL,
+                        `grace_received_at` INTEGER,
                         PRIMARY KEY(`id`)
                     )"""
                 )

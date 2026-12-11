@@ -205,4 +205,22 @@
     <string name="rosary_reminder_notification_title">Rožinio priminimas</string>
     <string name="rosary_reminder_notification_text">Laikas melstis šios dienos rožinį.</string>
     <string name="rosary_intention_in_design_label">Rodyti intenciją rožinyje</string>
+
+    <!-- Promises -->
+    <string name="nav_promises">Įžadai</string>
+    <string name="promises_title">Įžadai</string>
+    <string name="promises_empty">Pažadėkite atgailą, kurią paaukosite, jei bus suteikta malonė. Bakstelėkite +, kad pridėtumėte.</string>
+    <string name="promise_add">Pridėti įžadą</string>
+    <string name="promise_grace_label">Malonė</string>
+    <string name="promise_grace_hint">pvz., Mano dėdė pasveiksta nuo vėžio</string>
+    <string name="promise_penance_label">Atgaila</string>
+    <string name="promise_penance_hint">pvz., Užlipti laiptais ant kelių</string>
+    <string name="promise_waiting">Laukiama malonės</string>
+    <string name="promise_received_on">Malonė gauta %s</string>
+    <string name="promise_mark_received">Malonė gauta</string>
+    <string name="promise_mark_fulfilled">Atgaila atlikta</string>
+    <string name="promise_fulfilled_title">Atgaila atlikta?</string>
+    <string name="promise_fulfilled_text">Šis įžadas bus pašalintas iš jūsų sąrašo. Ačiū Dievui!</string>
+    <string name="promise_delete_title">Ištrinti įžadą?</string>
+    <string name="promise_delete_text">Šis įžadas bus visam laikui pašalintas.</string>
 </resources>

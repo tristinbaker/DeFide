@@ -29,7 +29,7 @@ object DatabaseModule {
     @Singleton
     fun provideUserDatabase(@ApplicationContext context: Context): UserDatabase =
         Room.databaseBuilder(context, UserDatabase::class.java, "defide_user.db")
-            .addMigrations(UserDatabase.MIGRATION_1_2, UserDatabase.MIGRATION_2_3, UserDatabase.MIGRATION_3_4, UserDatabase.MIGRATION_4_5, UserDatabase.MIGRATION_5_6)
+            .addMigrations(UserDatabase.MIGRATION_1_2, UserDatabase.MIGRATION_2_3, UserDatabase.MIGRATION_3_4, UserDatabase.MIGRATION_4_5, UserDatabase.MIGRATION_5_6, UserDatabase.MIGRATION_6_7)
             .build()
 
     @Provides
@@ -90,4 +90,7 @@ object DatabaseModule {
 
     @Provides
     fun provideSinHabitDao(db: UserDatabase) = db.sinHabitDao()
+
+    @Provides
+    fun providePromiseDao(db: UserDatabase) = db.promiseDao()
 }

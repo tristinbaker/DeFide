@@ -34,6 +34,7 @@ class BackupManager @Inject constructor(
             "prayer_log",
             "favorite_saints",
             "sin_habits",
+            "promises",
         )
     }
 

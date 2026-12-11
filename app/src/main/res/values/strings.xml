@@ -358,3 +358,21 @@
     <string name="rosary_reminder_notification_text">Time to pray today\'s rosary.</string>
     <string name="rosary_intention_in_design_label">Show intention inside the rosary</string>
 </resources>
+
+    <!-- Promises -->
+    <string name="nav_promises">Promises</string>
+    <string name="promises_title">Promises</string>
+    <string name="promises_empty">Promise a penance to offer if a grace is granted. Tap + to add one.</string>
+    <string name="promise_add">Add Promise</string>
+    <string name="promise_grace_label">Grace</string>
+    <string name="promise_grace_hint">e.g. My uncle recovers from cancer</string>
+    <string name="promise_penance_label">Penance</string>
+    <string name="promise_penance_hint">e.g. Climb a flight of stairs on my knees</string>
+    <string name="promise_waiting">Waiting for the grace</string>
+    <string name="promise_received_on">Grace received %s</string>
+    <string name="promise_mark_received">Grace Received</string>
+    <string name="promise_mark_fulfilled">Penance Fulfilled</string>
+    <string name="promise_fulfilled_title">Penance fulfilled?</string>
+    <string name="promise_fulfilled_text">This promise will be removed from your list. Thanks be to God!</string>
+    <string name="promise_delete_title">Delete promise?</string>
+    <string name="promise_delete_text">This promise will be permanently removed.</string>

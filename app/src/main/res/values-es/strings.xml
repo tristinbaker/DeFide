@@ -314,3 +314,21 @@
     <string name="rosary_reminder_notification_text">Es hora de rezar el rosario de hoy.</string>
     <string name="rosary_intention_in_design_label">Mostrar la intención dentro del rosario</string>
 </resources>
+
+    <!-- Promises -->
+    <string name="nav_promises">Promesas</string>
+    <string name="promises_title">Promesas</string>
+    <string name="promises_empty">Promete una penitencia que ofrecerás si se concede una gracia. Toca + para añadir una.</string>
+    <string name="promise_add">Añadir promesa</string>
+    <string name="promise_grace_label">Gracia</string>
+    <string name="promise_grace_hint">p. ej., Mi tío se cura del cáncer</string>
+    <string name="promise_penance_label">Penitencia</string>
+    <string name="promise_penance_hint">p. ej., Subir una escalera de rodillas</string>
+    <string name="promise_waiting">Esperando la gracia</string>
+    <string name="promise_received_on">Gracia recibida el %s</string>
+    <string name="promise_mark_received">Gracia recibida</string>
+    <string name="promise_mark_fulfilled">Penitencia cumplida</string>
+    <string name="promise_fulfilled_title">¿Penitencia cumplida?</string>
+    <string name="promise_fulfilled_text">Esta promesa se eliminará de tu lista. ¡Gracias a Dios!</string>
+    <string name="promise_delete_title">¿Eliminar promesa?</string>
+    <string name="promise_delete_text">Esta promesa se eliminará permanentemente.</string>

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
@@ -50,8 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import com.tristinbaker.defide.ui.theme.LocalEInkMode
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -81,6 +82,7 @@ import com.tristinbaker.defide.ui.rosary.RosarySessionScreen
 import com.tristinbaker.defide.ui.saints.SaintDetailScreen
 import com.tristinbaker.defide.ui.saints.SaintsListScreen
 import com.tristinbaker.defide.ui.confession.ConfessionScreen
+import com.tristinbaker.defide.ui.promises.PromisesScreen
 import com.tristinbaker.defide.ui.settings.HowToUseScreen
 import com.tristinbaker.defide.ui.settings.SettingsScreen
 import com.tristinbaker.defide.ui.settings.SettingsViewModel
@@ -111,6 +113,7 @@ private fun rememberDrawerItems() = listOf(
     DrawerItem("novena",    stringResource(R.string.nav_novenas),   Icons.Default.Book),
     DrawerItem("saints",      stringResource(R.string.nav_saints),      Icons.Default.Person),
     DrawerItem("confession",  stringResource(R.string.nav_confession),  Icons.Default.Edit),
+    DrawerItem("promises",    stringResource(R.string.nav_promises),    Icons.Default.VolunteerActivism),
 )
 
 private const val CCC_URL_EN = "https://usccb.cld.bz/Catechism-of-the-Catholic-Church2/7"
@@ -394,10 +397,10 @@ private fun DeFideNavHost(
     // Shared BibleViewModel for scripture → Bible navigation (books read lazily, not collected as state)
     val bibleViewModel: BibleViewModel = androidx.hilt.navigation.compose.hiltViewModel()
     val navScope = rememberCoroutineScope()
+    val eInk = LocalEInkMode.current
 
     // Reset the restore flag whenever the user leaves the Bible section so that
     // returning to Bible from another section always auto-navigates to the last chapter.
-    val eInk = LocalEInkMode.current
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     LaunchedEffect(currentBackStackEntry) {
         val route = currentBackStackEntry?.destination?.route
@@ -677,6 +680,11 @@ private fun DeFideNavHost(
         // Confession
         composable("confession") {
             ConfessionScreen(onBack = { navController.popBackStack() })
+        }
+
+        // Promises
+        composable("promises") {
+            PromisesScreen(onBack = { navController.popBackStack() })
         }
     }
 }

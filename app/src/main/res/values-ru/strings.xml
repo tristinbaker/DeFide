@@ -252,4 +252,22 @@
     <string name="rosary_reminder_notification_title">Напоминание о Розарии</string>
     <string name="rosary_reminder_notification_text">Пора помолиться сегодняшний Розарий.</string>
     <string name="rosary_intention_in_design_label">Показывать интенцию внутри Розария</string>
+
+    <!-- Promises -->
+    <string name="nav_promises">Обеты</string>
+    <string name="promises_title">Обеты</string>
+    <string name="promises_empty">Пообещайте покаяние, которое принесёте, если будет дарована благодать. Нажмите +, чтобы добавить.</string>
+    <string name="promise_add">Добавить обет</string>
+    <string name="promise_grace_label">Благодать</string>
+    <string name="promise_grace_hint">напр., Мой дядя исцелится от рака</string>
+    <string name="promise_penance_label">Покаяние</string>
+    <string name="promise_penance_hint">напр., Подняться по лестнице на коленях</string>
+    <string name="promise_waiting">Ожидание благодати</string>
+    <string name="promise_received_on">Благодать получена %s</string>
+    <string name="promise_mark_received">Благодать получена</string>
+    <string name="promise_mark_fulfilled">Покаяние исполнено</string>
+    <string name="promise_fulfilled_title">Покаяние исполнено?</string>
+    <string name="promise_fulfilled_text">Этот обет будет удалён из вашего списка. Слава Богу!</string>
+    <string name="promise_delete_title">Удалить обет?</string>
+    <string name="promise_delete_text">Этот обет будет удалён навсегда.</string>
 </resources>

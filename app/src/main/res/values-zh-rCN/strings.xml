@@ -151,4 +151,22 @@
     <string name="rosary_reminder_notification_title">玫瑰经提醒</string>
     <string name="rosary_reminder_notification_text">该诵念今天的玫瑰经了。</string>
     <string name="rosary_intention_in_design_label">在念珠图案中显示意向</string>
+
+    <!-- Promises -->
+    <string name="nav_promises">许愿</string>
+    <string name="promises_title">许愿</string>
+    <string name="promises_empty">许下一项补赎，若蒙恩典便履行。点按 + 添加。</string>
+    <string name="promise_add">添加许愿</string>
+    <string name="promise_grace_label">恩典</string>
+    <string name="promise_grace_hint">例如：我的叔叔从癌症中康复</string>
+    <string name="promise_penance_label">补赎</string>
+    <string name="promise_penance_hint">例如：跪着爬上一段楼梯</string>
+    <string name="promise_waiting">等待恩典</string>
+    <string name="promise_received_on">已于%s蒙恩</string>
+    <string name="promise_mark_received">已蒙恩典</string>
+    <string name="promise_mark_fulfilled">补赎已完成</string>
+    <string name="promise_fulfilled_title">补赎已完成？</string>
+    <string name="promise_fulfilled_text">此许愿将从列表中移除。感谢天主！</string>
+    <string name="promise_delete_title">删除许愿？</string>
+    <string name="promise_delete_text">此许愿将被永久删除。</string>
 </resources>
