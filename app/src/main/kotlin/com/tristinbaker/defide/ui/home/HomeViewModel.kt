@@ -10,6 +10,7 @@ import com.tristinbaker.defide.data.repository.BibleRepository
 import com.tristinbaker.defide.data.repository.RosaryRepository
 import com.tristinbaker.defide.data.repository.SaintsRepository
 import com.tristinbaker.defide.data.repository.SinHabitRepository
+import com.tristinbaker.defide.data.repository.Streak
 import com.tristinbaker.defide.ui.rosary.suggestedMysteryId
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,16 +75,16 @@ class HomeViewModel @Inject constructor(
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "en")
 
-    val bibleStreak: StateFlow<Int> = combine(
+    val bibleStreak: StateFlow<Streak> = combine(
         bibleRepository.getAllReadHistory(),
         prefsRepository.preferences.map { it.bibleStreakGoal },
     ) { history, goal ->
         BibleRepository.computeBibleStreak(history, goal)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Streak.NONE)
 
-    val rosaryStreak: StateFlow<Int> = rosaryRepository.getCompletedSessions()
+    val rosaryStreak: StateFlow<Streak> = rosaryRepository.getCompletedSessions()
         .map { RosaryRepository.computeRosaryStreak(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Streak.NONE)
 
     val sinHabits: StateFlow<List<SinHabitUi>> = sinHabitRepository.getAll()
         .map { habits ->

@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Menu
@@ -49,8 +50,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.tristinbaker.defide.R
-import java.time.LocalDate
 import com.tristinbaker.defide.ui.theme.LocalEInkMode
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -231,8 +232,8 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    StreakCard(label = stringResource(R.string.bible_streak), days = bibleStreak, modifier = Modifier.weight(1f))
-                    StreakCard(label = stringResource(R.string.rosary_streak), days = rosaryStreak, modifier = Modifier.weight(1f))
+                    StreakCard(label = stringResource(R.string.bible_streak), days = bibleStreak.days, doneToday = bibleStreak.doneToday, modifier = Modifier.weight(1f))
+                    StreakCard(label = stringResource(R.string.rosary_streak), days = rosaryStreak.days, doneToday = rosaryStreak.doneToday, modifier = Modifier.weight(1f))
                 }
 
                 Spacer(Modifier.height(24.dp))
@@ -334,7 +335,15 @@ fun HomeScreen(
 }
 
 @Composable
-private fun StreakCard(label: String, days: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+private fun StreakCard(
+    label: String,
+    days: Int,
+    modifier: Modifier = Modifier,
+    doneToday: Boolean = true,
+    onClick: (() -> Unit)? = null,
+) {
+    // An X marks a live streak that still needs today's entry; the flame lights once it's done.
+    val pending = days > 0 && !doneToday
     Card(
         modifier = modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(16.dp),
@@ -351,9 +360,9 @@ private fun StreakCard(label: String, days: Int, modifier: Modifier = Modifier, 
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    Icons.Default.LocalFireDepartment,
+                    if (pending) Icons.Default.Close else Icons.Default.LocalFireDepartment,
                     contentDescription = null,
-                    tint = if (days > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (days > 0 && !pending) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(end = 4.dp),
                 )
                 Text(

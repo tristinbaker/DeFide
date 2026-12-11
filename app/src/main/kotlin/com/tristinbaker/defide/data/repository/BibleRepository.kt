@@ -141,20 +141,13 @@ class BibleRepository @Inject constructor(
         fun computeBibleStreak(
             readHistory: List<BibleChapterReadEntity>,
             goalPerDay: Int,
-        ): Int {
+        ): Streak {
             val zone = ZoneId.systemDefault()
             val byDate = readHistory
                 .groupBy { Instant.ofEpochMilli(it.readAt).atZone(zone).toLocalDate() }
                 .filterValues { it.size >= goalPerDay }
                 .keys
-            val today = LocalDate.now()
-            var streak = 0
-            var day = today
-            while (byDate.contains(day)) {
-                streak++
-                day = day.minusDays(1)
-            }
-            return streak
+            return Streak.fromDates(byDate)
         }
     }
 }
