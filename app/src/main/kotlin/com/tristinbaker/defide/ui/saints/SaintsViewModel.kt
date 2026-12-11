@@ -24,8 +24,9 @@ private val MONTH_ORDER = mapOf(
     "september" to 9, "october" to 10, "november" to 11, "december" to 12,
 )
 
-private fun Saint.feastSortKey(): Int {
-    val parts = (feastDate ?: "").lowercase().split(" ")
+/** Sort key from an English feast date ("September 29" -> 929); 0 if it can't be parsed. */
+private fun feastSortKey(englishFeastDate: String?): Int {
+    val parts = (englishFeastDate ?: "").lowercase().split(" ")
     val month = MONTH_ORDER[parts.getOrNull(0)] ?: 0
     val day = parts.getOrNull(1)?.toIntOrNull() ?: 0
     return month * 100 + day
@@ -38,6 +39,9 @@ class SaintsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _allSaints = MutableStateFlow<List<Saint>>(emptyList())
+
+    // Feast dates are localised ("29 settembre"), so sort on the English date for each saint.
+    private val _feastSortKeys = MutableStateFlow<Map<String, Int>>(emptyMap())
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
@@ -47,13 +51,13 @@ class SaintsViewModel @Inject constructor(
     val favoriteIds: StateFlow<Set<String>> = repository.getFavoriteIds()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
-    val saints: StateFlow<List<Saint>> = combine(_allSaints, _searchQuery, _sortOrder) { all, query, sort ->
+    val saints: StateFlow<List<Saint>> = combine(_allSaints, _searchQuery, _sortOrder, _feastSortKeys) { all, query, sort, feastKeys ->
         val filtered = if (query.isBlank()) all
         else all.filter { it.name.contains(query, ignoreCase = true) || it.patronage?.contains(query, ignoreCase = true) == true }
         when (sort) {
             SaintSortOrder.POPULARITY -> filtered.sortedWith(compareBy(nullsLast()) { it.rank })
             SaintSortOrder.NAME       -> filtered.sortedBy { it.name }
-            SaintSortOrder.FEAST_DATE -> filtered.sortedBy { it.feastSortKey() }
+            SaintSortOrder.FEAST_DATE -> filtered.sortedBy { feastKeys[it.id] ?: feastSortKey(it.feastDate) }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -61,6 +65,9 @@ class SaintsViewModel @Inject constructor(
     val selectedSaint: StateFlow<Saint?> = _selectedSaint.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            _feastSortKeys.value = repository.getEnglishFeastDates().mapValues { feastSortKey(it.value) }
+        }
         viewModelScope.launch {
             prefsRepository.preferences
                 .distinctUntilChangedBy { it.appLanguage }

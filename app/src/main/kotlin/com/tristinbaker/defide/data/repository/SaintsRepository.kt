@@ -22,6 +22,9 @@ class SaintsRepository @Inject constructor(
     suspend fun getById(id: String, language: String = "en"): Saint? =
         withContext(Dispatchers.IO) { saintsContentDao.getById(id, language) }
 
+    suspend fun getEnglishFeastDates(): Map<String, String> =
+        withContext(Dispatchers.IO) { saintsContentDao.getEnglishFeastDates() }
+
     fun getFavoriteIds(): Flow<Set<String>> =
         favoriteSaintDao.getAll().map { list -> list.map { it.saintId }.toSet() }
 

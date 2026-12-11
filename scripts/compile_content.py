@@ -2425,13 +2425,20 @@ def compile_saints(conn: sqlite3.Connection, lang: str) -> None:
         conn.execute(
             "INSERT OR REPLACE INTO saints (id, language, name, feast_date, short_bio, full_bio, patronage, category, rank) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (s["id"], lang, s["name"], s.get("feast_date"), s["short_bio"], s["full_bio"],
-             s.get("patronage"), s["category"], s.get("rank")),
+             s.get("patronage"), en_categories.get(s["id"], s["category"]), s.get("rank")),
         )
     print(f"  Saints ({lang}): {len(saints)} entries loaded.")
 
 
 # This file contains the compile_divine_office function and helpers.
 # Append this to compile_content.py.
+    # category is an untranslated key the app uses for avatar colours, so always take it
+    # from the English file in case a translation localised it.
+    en_categories = {}
+    if lang != "en":
+        with open(os.path.join(CONTENT_DIR, "saints", "en", "saints.json")) as f:
+            en_categories = {e["id"]: e["category"] for e in json.load(f)}
+
 
 import os, re, json, sqlite3
 
