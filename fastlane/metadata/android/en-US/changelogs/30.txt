@@ -1,0 +1,11 @@
+• New E-ink theme for e-ink screens
+• Breviary now has Prime, Terce, Sext and None
+• Pray the full Rosary, all mysteries in order
+• Tap any bead to jump around the Rosary
+• New Promises page: pledge a penance for a grace
+• Streaks keep their count until a day is missed
+• Saints now show in every app language
+• Fixed old Douay-Rheims text staying on existing installs
+• App lock no longer exits the Rosary
+• Side menu scrolls on small screens
+• Removed unused network permission
