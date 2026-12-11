@@ -3,6 +3,8 @@ package com.tristinbaker.defide
 import com.tristinbaker.defide.data.db.user.entity.NovenaProgressEntity
 import com.tristinbaker.defide.data.model.Novena
 import com.tristinbaker.defide.data.model.NovenaDay
+import com.tristinbaker.defide.data.preferences.UserPreferences
+import com.tristinbaker.defide.data.preferences.UserPreferencesRepository
 import com.tristinbaker.defide.data.repository.NovenaRepository
 import com.tristinbaker.defide.ui.novena.NovenaViewModel
 import io.mockk.coEvery
@@ -56,7 +58,9 @@ class NovenaViewModelTest {
         every { repo.getActiveProgress() } returns flowOf(listOf(sampleProgress))
         every { repo.getCompletedProgress() } returns flowOf(emptyList())
 
-        viewModel = NovenaViewModel(repo)
+        val prefsRepository: UserPreferencesRepository = mockk(relaxed = true)
+        every { prefsRepository.preferences } returns flowOf(UserPreferences())
+        viewModel = NovenaViewModel(repo, prefsRepository)
     }
 
     @After
