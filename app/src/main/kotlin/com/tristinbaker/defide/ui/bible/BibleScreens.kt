@@ -1,5 +1,6 @@
 package com.tristinbaker.defide.ui.bible
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -75,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.tristinbaker.defide.R
 import com.tristinbaker.defide.data.model.Verse
+import com.tristinbaker.defide.ui.theme.LocalEInkMode
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -385,6 +387,7 @@ fun BibleReaderScreen(
     val highlights by viewModel.highlights.collectAsState()
     val book = books.firstOrNull { it.bookNumber == bookNumber }
     val listState = rememberLazyListState()
+    val eInk = LocalEInkMode.current
 
     var selectedVerse by remember { mutableStateOf<Verse?>(null) }
     val sheetState = rememberModalBottomSheetState()
@@ -480,8 +483,11 @@ fun BibleReaderScreen(
                 contentPadding = PaddingValues(bottom = 80.dp),
             ) {
                 items(verses, key = { it.id }, contentType = { "verse" }) { verse ->
-                    val highlightColor by remember(verse.id) {
-                        derivedStateOf { highlightNameToColor(highlights[verse.id]) }
+                    val highlightColor by remember(verse.id, eInk) {
+                        derivedStateOf {
+                            if (eInk) eInkHighlightColor(highlights[verse.id])
+                            else highlightNameToColor(highlights[verse.id])
+                        }
                     }
                     val annotatedText = remember(verse.id, verseNumberStyle) {
                         buildAnnotatedString {
@@ -543,12 +549,15 @@ private fun VerseActionsSheet(
     onDismiss: () -> Unit,
 ) {
     val clipboardManager = LocalClipboardManager.current
-    val highlightColors = listOf(
-        "yellow" to Color(0xFFFFF176),
-        "green"  to Color(0xFFA5D6A7),
-        "blue"   to Color(0xFF90CAF9),
-        "pink"   to Color(0xFFF48FB1),
-    )
+    val eInk = LocalEInkMode.current
+    val highlightColors = listOf("yellow", "green", "blue", "pink").map { name ->
+        name to if (eInk) eInkHighlightColor(name)!! else when (name) {
+            "yellow" -> Color(0xFFFFF176)
+            "green"  -> Color(0xFFA5D6A7)
+            "blue"   -> Color(0xFF90CAF9)
+            else     -> Color(0xFFF48FB1)
+        }
+    }
 
     Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
         Text(
@@ -584,6 +593,7 @@ private fun VerseActionsSheet(
                     Surface(
                         shape = CircleShape,
                         color = color,
+                        border = if (eInk) BorderStroke(1.dp, Color.Black) else null,
                         modifier = Modifier
                             .size(40.dp)
                             .clickable { onHighlight(if (isActive) null else name) },
@@ -592,7 +602,7 @@ private fun VerseActionsSheet(
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "Active highlight",
-                            tint = Color(0xFF333333),
+                            tint = if (eInk) Color.Black else Color(0xFF333333),
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -692,6 +702,15 @@ fun BibleBookmarksScreen(
             }
         }
     }
+}
+
+// Pastel highlights are near-identical grays on e-ink, so use evenly spaced solid tones
+private fun eInkHighlightColor(name: String?): Color? = when (name) {
+    "yellow" -> Color(0xFFEEEEEE)
+    "green"  -> Color(0xFFCCCCCC)
+    "blue"   -> Color(0xFFAAAAAA)
+    "pink"   -> Color(0xFF888888)
+    else     -> null
 }
 
 private fun highlightNameToColor(name: String?): Color? = when (name) {

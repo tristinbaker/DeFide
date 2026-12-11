@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class AppTheme { SYSTEM, LIGHT, DARK, AMOLED, DYNAMIC }
+enum class AppTheme { SYSTEM, LIGHT, DARK, AMOLED, DYNAMIC, E_INK }
 enum class AppFont { SERIF, SYSTEM, SANS_SERIF }
 enum class RosaryOrder { DOMINICAN, FATIMA }
 enum class BackupFrequency { OFF, DAILY, WEEKLY, MONTHLY }

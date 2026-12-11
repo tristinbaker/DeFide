@@ -1,6 +1,12 @@
 package com.tristinbaker.defide.ui.catechism
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.tristinbaker.defide.R
 import com.tristinbaker.defide.data.model.BaltimoreCatechism
+import com.tristinbaker.defide.ui.theme.LocalEInkMode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -226,7 +233,12 @@ fun BaltimoreCatechismDetailScreen(
                                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.6f),
                                 )
                             }
-                            AnimatedVisibility(visible = showAnswer) {
+                            val eInk = LocalEInkMode.current
+                            AnimatedVisibility(
+                                visible = showAnswer,
+                                enter = if (eInk) EnterTransition.None else fadeIn() + expandVertically(),
+                                exit = if (eInk) ExitTransition.None else fadeOut() + shrinkVertically(),
+                            ) {
                                 Column {
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(

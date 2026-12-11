@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.tristinbaker.defide.R
 import java.time.LocalDate
+import com.tristinbaker.defide.ui.theme.LocalEInkMode
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -116,11 +117,14 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.primaryContainer,
+                    .then(
+                        if (LocalEInkMode.current) Modifier.background(MaterialTheme.colorScheme.primary)
+                        else Modifier.background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primary,
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                )
                             )
                         )
                     )

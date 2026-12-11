@@ -26,14 +26,14 @@ class UserPreferencesTest {
     }
 
     @Test
-    fun `AppTheme has exactly three options`() {
-        assertEquals(3, AppTheme.entries.size)
+    fun `AppTheme has exactly six options`() {
+        assertEquals(6, AppTheme.entries.size)
     }
 
     @Test
-    fun `AppTheme entries are SYSTEM LIGHT DARK`() {
+    fun `AppTheme entries are SYSTEM LIGHT DARK AMOLED DYNAMIC E_INK`() {
         val names = AppTheme.entries.map { it.name }
-        assertEquals(listOf("SYSTEM", "LIGHT", "DARK"), names)
+        assertEquals(listOf("SYSTEM", "LIGHT", "DARK", "AMOLED", "DYNAMIC", "E_INK"), names)
     }
 
     @Test

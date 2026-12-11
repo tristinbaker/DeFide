@@ -202,6 +202,7 @@ fun SettingsScreen(
                                         AppTheme.DARK     -> R.string.theme_dark
                                         AppTheme.AMOLED   -> R.string.theme_amoled
                                         AppTheme.DYNAMIC  -> R.string.theme_dynamic
+                                        AppTheme.E_INK    -> R.string.theme_eink
                                     }),
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.padding(start = 8.dp),

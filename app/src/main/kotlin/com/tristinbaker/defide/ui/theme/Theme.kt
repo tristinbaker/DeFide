@@ -8,7 +8,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -82,6 +86,49 @@ private val AmoledColors = darkColorScheme(
     outline            = Color(0xFF2A2A2A),
 )
 
+// Pure black on white for e-ink displays. Grays sit on the 16-level grayscale grid
+// (multiples of 0x11) so they render as solid tones instead of dithered patterns.
+private val EInkColors = lightColorScheme(
+    primary              = Color.Black,
+    onPrimary            = Color.White,
+    primaryContainer     = Color(0xFFDDDDDD),
+    onPrimaryContainer   = Color.Black,
+    inversePrimary       = Color.White,
+    secondary            = Color.Black,
+    onSecondary          = Color.White,
+    secondaryContainer   = Color(0xFFEEEEEE),
+    onSecondaryContainer = Color.Black,
+    tertiary             = Color.Black,
+    onTertiary           = Color.White,
+    tertiaryContainer    = Color(0xFFEEEEEE),
+    onTertiaryContainer  = Color.Black,
+    background           = Color.White,
+    onBackground         = Color.Black,
+    surface              = Color.White,
+    onSurface            = Color.Black,
+    surfaceVariant       = Color(0xFFEEEEEE),
+    onSurfaceVariant     = Color(0xFF333333),
+    surfaceTint          = Color.White,
+    inverseSurface       = Color.Black,
+    inverseOnSurface     = Color.White,
+    error                = Color.Black,
+    onError              = Color.White,
+    errorContainer       = Color(0xFFDDDDDD),
+    onErrorContainer     = Color.Black,
+    outline              = Color.Black,
+    outlineVariant       = Color(0xFF999999),
+    surfaceBright        = Color.White,
+    surfaceDim           = Color(0xFFDDDDDD),
+    surfaceContainerLowest  = Color.White,
+    surfaceContainerLow     = Color.White,
+    surfaceContainer        = Color.White,
+    surfaceContainerHigh    = Color.White,
+    surfaceContainerHighest = Color(0xFFEEEEEE),
+)
+
+/** True when the e-ink theme is active; screens use it to skip animations and colors. */
+val LocalEInkMode = staticCompositionLocalOf { false }
+
 private fun buildTypography(font: AppFont): Typography {
     val display = when (font) {
         AppFont.SERIF      -> FontFamily.Serif
@@ -111,6 +158,7 @@ private fun buildTypography(font: AppFont): Typography {
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeFideTheme(
     theme: AppTheme = AppTheme.SYSTEM,
@@ -122,6 +170,7 @@ fun DeFideTheme(
         AppTheme.LIGHT   -> LightColors
         AppTheme.DARK    -> DarkColors
         AppTheme.AMOLED  -> AmoledColors
+        AppTheme.E_INK   -> EInkColors
         AppTheme.SYSTEM  -> if (isSystemInDarkTheme()) DarkColors else LightColors
         AppTheme.DYNAMIC -> when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isSystemInDarkTheme() ->
@@ -132,9 +181,20 @@ fun DeFideTheme(
             else -> LightColors
         }
     }
+    val eInk = theme == AppTheme.E_INK
     MaterialTheme(
         colorScheme = colorScheme,
         typography = buildTypography(font),
-        content = content,
-    )
+    ) {
+        // Ripples are an animation, which ghosts and forces extra refreshes on e-ink
+        if (eInk) {
+            CompositionLocalProvider(
+                LocalEInkMode provides true,
+                LocalRippleConfiguration provides null,
+                content = content,
+            )
+        } else {
+            content()
+        }
+    }
 }

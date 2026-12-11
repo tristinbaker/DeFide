@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.tristinbaker.defide.R
+import com.tristinbaker.defide.ui.theme.LocalEInkMode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -172,11 +173,12 @@ fun NovenaSessionScreen(
     val progress by viewModel.progress.collectAsState()
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val eInk = LocalEInkMode.current
 
     LaunchedEffect(novenaId, progressId) { viewModel.loadCurrentDay(novenaId, progressId) }
 
     LaunchedEffect(progress?.lastCompletedDay) {
-        scope.launch { listState.animateScrollToItem(0) }
+        scope.launch { if (eInk) listState.scrollToItem(0) else listState.animateScrollToItem(0) }
     }
 
     Scaffold(

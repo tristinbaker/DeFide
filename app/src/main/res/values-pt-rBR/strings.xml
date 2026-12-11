@@ -28,6 +28,7 @@
     <string name="theme_dark">Escuro</string>
     <string name="theme_amoled">Preto AMOLED</string>
     <string name="theme_dynamic">Dinâmico</string>
+    <string name="theme_eink">Tinta eletrônica</string>
     <string name="keep_screen_on_label">Manter tela ligada ao usar o app</string>
     <string name="full_screen_label">Ocultar barra de status ao usar o app</string>
     <string name="section_security">Segurança</string>

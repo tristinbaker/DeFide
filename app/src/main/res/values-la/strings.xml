@@ -82,6 +82,7 @@
     <string name="theme_dark">Obscurus</string>
     <string name="theme_amoled">Furvus AMOLED</string>
     <string name="theme_dynamic">Dynamicus</string>
+    <string name="theme_eink">Atramentum electronicum</string>
     <string name="section_language">Lingua</string>
     <string name="translate_cta">Volesne translationem adiungere vel meliorem facere? Contribue in Weblate.</string>
     <string name="section_appearance">Species</string>

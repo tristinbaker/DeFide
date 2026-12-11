@@ -3,9 +3,13 @@ package com.tristinbaker.defide.ui
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import com.tristinbaker.defide.ui.theme.LocalEInkMode
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -302,57 +307,60 @@ private fun DeFideAppContent(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet(drawerContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.background) {
-                Text(
-                    "De Fide",
-                    modifier = Modifier.padding(start = 28.dp, top = 24.dp, bottom = 16.dp),
-                    style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                )
-                HorizontalDivider(modifier = Modifier.padding(bottom = 8.dp))
-                drawerItems.forEach { item ->
-                    val isExternalLink = item.route == "catechism" || item.route == "loth"
+                // Scrollable so Settings stays reachable on short screens
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "De Fide",
+                        modifier = Modifier.padding(start = 28.dp, top = 24.dp, bottom = 16.dp),
+                        style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(bottom = 8.dp))
+                    drawerItems.forEach { item ->
+                        val isExternalLink = item.route == "catechism" || item.route == "loth"
+                        NavigationDrawerItem(
+                            icon = { Icon(item.icon, contentDescription = null) },
+                            label = { Text(item.label) },
+                            badge = if (isExternalLink) ({
+                                Icon(
+                                    Icons.AutoMirrored.Filled.OpenInNew,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }) else null,
+                            selected = currentRoute == item.route,
+                            onClick = {
+                                closeDrawer()
+                                if (item.route == "catechism") {
+                                    onShowCatechismDialog(true)
+                                } else if (item.route == "loth") {
+                                    onShowLothDialog(true)
+                                } else {
+                                    navController.navigate(item.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        // Never restore state for Rosary: always land on the mystery-picker home screen,
+                                        // even if the user previously navigated into a session mid-way.
+                                        restoreState = item.route != "rosary"
+                                    }
+                                }
+                            },
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                     NavigationDrawerItem(
-                        icon = { Icon(item.icon, contentDescription = null) },
-                        label = { Text(item.label) },
-                        badge = if (isExternalLink) ({
-                            Icon(
-                                Icons.AutoMirrored.Filled.OpenInNew,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }) else null,
-                        selected = currentRoute == item.route,
+                        icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                        label = { Text(stringResource(R.string.nav_settings)) },
+                        selected = currentRoute == "settings",
                         onClick = {
                             closeDrawer()
-                            if (item.route == "catechism") {
-                                onShowCatechismDialog(true)
-                            } else if (item.route == "loth") {
-                                onShowLothDialog(true)
-                            } else {
-                                navController.navigate(item.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    // Never restore state for Rosary: always land on the mystery-picker home screen,
-                                    // even if the user previously navigated into a session mid-way.
-                                    restoreState = item.route != "rosary"
-                                }
-                            }
+                            navController.navigate("settings")
                         },
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                 }
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                NavigationDrawerItem(
-                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                    label = { Text(stringResource(R.string.nav_settings)) },
-                    selected = currentRoute == "settings",
-                    onClick = {
-                        closeDrawer()
-                        navController.navigate("settings")
-                    },
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
             }
         },
     ) {
@@ -389,6 +397,7 @@ private fun DeFideNavHost(
 
     // Reset the restore flag whenever the user leaves the Bible section so that
     // returning to Bible from another section always auto-navigates to the last chapter.
+    val eInk = LocalEInkMode.current
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     LaunchedEffect(currentBackStackEntry) {
         val route = currentBackStackEntry?.destination?.route
@@ -402,18 +411,22 @@ private fun DeFideNavHost(
         startDestination = "home",
         modifier = Modifier.background(MaterialTheme.colorScheme.background),
         enterTransition = {
-            slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(300)) +
+            if (eInk) EnterTransition.None
+            else slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(300)) +
                 fadeIn(tween(300))
         },
         exitTransition = {
-            slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(300))
+            if (eInk) ExitTransition.None
+            else slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(300))
         },
         popEnterTransition = {
-            slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(300)) +
+            if (eInk) EnterTransition.None
+            else slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(300)) +
                 fadeIn(tween(300))
         },
         popExitTransition = {
-            slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(300))
+            if (eInk) ExitTransition.None
+            else slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(300))
         },
     ) {
         // Home
