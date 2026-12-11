@@ -103,6 +103,10 @@
     <string name="office_vespers">Vespera</string>
     <string name="office_matins">Matutinum</string>
     <string name="office_completorium">Completorium</string>
+    <string name="office_prime">Prima</string>
+    <string name="office_terce">Tertia</string>
+    <string name="office_sext">Sexta</string>
+    <string name="office_none">Nona</string>
     <string name="office_psalms">Psalmi</string>
     <string name="saint_of_the_day">Sanctus Diei</string>
     <string name="rosary_reminder_label">Admonitio Rosarii</string>

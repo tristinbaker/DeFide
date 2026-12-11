@@ -319,6 +319,10 @@
     <string name="office_vespers">Vésperas</string>
     <string name="office_matins">Manhãs</string>
     <string name="office_completorium">Completas</string>
+    <string name="office_prime">Prima</string>
+    <string name="office_terce">Tércia</string>
+    <string name="office_sext">Sexta</string>
+    <string name="office_none">Noa</string>
     <string name="office_psalms">Salmos</string>
     <string name="saint_of_the_day">Santo do dia</string>
     <string name="rosary_reminder_label">Lembrete do terço</string>
@@ -327,7 +331,6 @@
     <string name="rosary_reminder_notification_title">Lembrete do Terço</string>
     <string name="rosary_reminder_notification_text">É hora de rezar o terço de hoje.</string>
     <string name="rosary_intention_in_design_label">Mostrar a intenção dentro do terço</string>
-</resources>
 
     <!-- Promises -->
     <string name="nav_promises">Promessas</string>
@@ -346,3 +349,4 @@
     <string name="promise_fulfilled_text">Esta promessa será removida da sua lista. Graças a Deus!</string>
     <string name="promise_delete_title">Eliminar promessa?</string>
     <string name="promise_delete_text">Esta promessa será eliminada permanentemente.</string>
+</resources>

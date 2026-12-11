@@ -125,6 +125,8 @@ fun Cursor.toDivineOffice() = DivineOffice(
     oratio = getStringOrNull("oratio"),
     conclusio = getStringOrNull("conclusio"),
     matinsAntiphon = getStringOrNull("matins_antiphon"),
+    supplemental = getStringOrNull("supplemental"),
+    psalmDay = getIntOrNull("psalm_day"),
 )
 
 fun Cursor.toDivineOfficeCalendar() = DivineOfficeCalendar(

@@ -40,6 +40,12 @@ data class DivineOffice(
     val conclusio: String?,
     /** Matins antiphon loaded from matutinum.txt, used when office_type is Matins. */
     val matinsAntiphon: String? = null,
+    /** Extra office text; for Prime, the Office of Chapter prayers. */
+    val supplemental: String? = null,
+    /** Little hours: weekday whose psalms are said (0 = Sunday); null for the date's own. */
+    val psalmDay: Int? = null,
+    /** Prime: the Martyrology for the following day, assembled at runtime. */
+    val martyrology: String? = null,
     /**
      * Antiphons populated at runtime from ferial psalm rows (keyed by day-of-week).
      * Used for feast days where sancti offices have empty antiphon columns.

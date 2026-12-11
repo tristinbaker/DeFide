@@ -288,6 +288,10 @@
     <string name="confession_no_records">Nessuna confessione registrata.</string>
     <string name="rosary_junction_label">Stile di marcatore tra le giunture</string>
     <string name="office_completorium">Compieta</string>
+    <string name="office_prime">Prima</string>
+    <string name="office_terce">Terza</string>
+    <string name="office_sext">Sesta</string>
+    <string name="office_none">Nona</string>
     <string name="office_psalms">Salmi</string>
     <string name="ordinal_first">Primo</string>
     <string name="ordinal_second">Secondo</string>
@@ -310,7 +314,6 @@
     <string name="rosary_reminder_notification_title">Promemoria Rosario</string>
     <string name="rosary_reminder_notification_text">È ora di pregare il Rosario di oggi.</string>
     <string name="rosary_intention_in_design_label">Mostra l\'intenzione nel Rosario</string>
-</resources>
 
     <!-- Promises -->
     <string name="nav_promises">Promesse</string>
@@ -329,3 +332,4 @@
     <string name="promise_fulfilled_text">Questa promessa verrà rimossa dal tuo elenco. Rendiamo grazie a Dio!</string>
     <string name="promise_delete_title">Eliminare la promessa?</string>
     <string name="promise_delete_text">Questa promessa verrà eliminata definitivamente.</string>
+</resources>

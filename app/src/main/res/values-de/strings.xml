@@ -252,6 +252,10 @@
     <string name="office_vespers">Vesper</string>
     <string name="office_matins">Matutin</string>
     <string name="office_completorium">Komplet</string>
+    <string name="office_prime">Prim</string>
+    <string name="office_terce">Terz</string>
+    <string name="office_sext">Sext</string>
+    <string name="office_none">Non</string>
     <string name="office_psalms">Psalmen</string>
     <string name="ordinal_first">Erster</string>
     <string name="ordinal_second">Zweiter</string>
@@ -312,7 +316,6 @@
     <string name="rosary_reminder_notification_title">Rosenkranz-Erinnerung</string>
     <string name="rosary_reminder_notification_text">Zeit, den heutigen Rosenkranz zu beten.</string>
     <string name="rosary_intention_in_design_label">Intention im Rosenkranz anzeigen</string>
-</resources>
 
     <!-- Promises -->
     <string name="nav_promises">Versprechen</string>
@@ -331,3 +334,4 @@
     <string name="promise_fulfilled_text">Dieses Versprechen wird aus Deiner Liste entfernt. Gott sei Dank!</string>
     <string name="promise_delete_title">Versprechen löschen?</string>
     <string name="promise_delete_text">Dieses Versprechen wird endgültig entfernt.</string>
+</resources>

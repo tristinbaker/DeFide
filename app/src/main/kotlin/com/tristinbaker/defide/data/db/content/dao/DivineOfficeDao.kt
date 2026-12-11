@@ -165,6 +165,16 @@ class DivineOfficeDao @Inject constructor(private val db: SQLiteDatabase) {
         return enrichedOffices + ferialToAdd
     }
 
+    /** Martyrology texts by key ("MM-DD", "mobile/<Tempora key>", "conclusion"). */
+    fun getMartyrology(keys: List<String>, language: String): Map<String, String> {
+        if (keys.isEmpty()) return emptyMap()
+        val placeholders = keys.joinToString(",") { "?" }
+        return db.rawQuery(
+            "SELECT day, text FROM martyrology WHERE day IN ($placeholders) AND language = ?",
+            keys.toTypedArray() + language,
+        ).mapRows { getString(0) to getString(1) }.toMap()
+    }
+
     fun getOfficeCount(): Int {
         db.rawQuery("SELECT COUNT(*) FROM divine_office", null).use { c ->
             c.moveToFirst()

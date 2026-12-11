@@ -96,6 +96,12 @@ class DivineOfficeRepository @Inject constructor(
      */
     fun getOfficesByFilesSync(files: List<String>, language: String): List<DivineOffice> =
         dao.getOfficesByFiles(files, language)
+
+    suspend fun getMartyrology(keys: List<String>, language: String): Map<String, String> =
+        withContext(Dispatchers.IO) { dao.getMartyrology(keys, language) }
+
+    suspend fun getOfficesByFiles(files: List<String>, language: String): List<DivineOffice> =
+        withContext(Dispatchers.IO) { dao.getOfficesByFiles(files, language) }
     /**
      * Returns the same offices as getOfficesByFiles but in Latin.
      * Used in Traditional mode to display antiphons/prayers in Latin alongside English hymns/psalms.

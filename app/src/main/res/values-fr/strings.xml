@@ -305,6 +305,10 @@
     <string name="office_vespers">Vêpres</string>
     <string name="office_matins">Matines</string>
     <string name="office_completorium">Complies</string>
+    <string name="office_prime">Prime</string>
+    <string name="office_terce">Tierce</string>
+    <string name="office_sext">Sexte</string>
+    <string name="office_none">None</string>
     <string name="office_psalms">Psaumes</string>
     <string name="saint_of_the_day">Saint du jour</string>
     <string name="rosary_reminder_label">Rappel du rosaire</string>
@@ -313,7 +317,6 @@
     <string name="rosary_reminder_notification_title">Rappel du rosaire</string>
     <string name="rosary_reminder_notification_text">Il est temps de prier le rosaire d\'aujourd\'hui.</string>
     <string name="rosary_intention_in_design_label">Afficher l\'intention dans le rosaire</string>
-</resources>
 
     <!-- Promises -->
     <string name="nav_promises">Promesses</string>
@@ -332,3 +335,4 @@
     <string name="promise_fulfilled_text">Cette promesse sera retirée de votre liste. Rendons grâce à Dieu !</string>
     <string name="promise_delete_title">Supprimer la promesse ?</string>
     <string name="promise_delete_text">Cette promesse sera définitivement supprimée.</string>
+</resources>

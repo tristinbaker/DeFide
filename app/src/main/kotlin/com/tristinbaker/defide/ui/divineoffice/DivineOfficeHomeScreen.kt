@@ -166,6 +166,28 @@ fun DivineOfficeHomeScreen(
                     }
                 }
 
+                listOf(
+                    Triple(R.string.office_prime, "First Hour", dayOffices.prime),
+                    Triple(R.string.office_terce, "Third Hour", dayOffices.terce),
+                    Triple(R.string.office_sext, "Sixth Hour", dayOffices.sext),
+                    Triple(R.string.office_none, "Ninth Hour", dayOffices.none),
+                ).forEach { (titleRes, subtitle, offices) ->
+                    if (offices.isNotEmpty()) {
+                        item {
+                            OfficeGroupCard(
+                                title = stringResource(titleRes),
+                                subtitle = subtitle,
+                                offices = offices,
+                                onOfficeClick = { office ->
+                                    viewModel.selectOffice(office)
+                                    onOfficeClick()
+                                },
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
+                    }
+                }
+
                 if (dayOffices.vespera.isNotEmpty()) {
                     item {
                         OfficeGroupCard(

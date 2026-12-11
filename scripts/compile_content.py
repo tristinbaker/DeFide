@@ -441,7 +441,18 @@ def create_schema(conn: sqlite3.Connection) -> None:
             oratio      TEXT,
             conclusio   TEXT,
             matins_antiphon TEXT,
-            supplemental TEXT
+            supplemental TEXT,
+            psalm_day   INTEGER     -- little hours: weekday whose psalms to use (0 = Sunday); NULL = the date's
+        );
+
+        -- Roman Martyrology read at Prime: one row per day ("MM-DD"), movable-feast
+        -- notices ("mobile/<Tempora key>", e.g. "mobile/Pasc5-4") and the closing
+        -- formula ("conclusion"). Latin is the 1960 edition.
+        CREATE TABLE IF NOT EXISTS martyrology (
+            day      TEXT NOT NULL,
+            language TEXT NOT NULL,
+            text     TEXT NOT NULL,
+            PRIMARY KEY (day, language)
         );
 
         CREATE TABLE IF NOT EXISTS divine_office_psalms (
@@ -2421,6 +2432,13 @@ def compile_saints(conn: sqlite3.Connection, lang: str) -> None:
         print(f"  SKIP: saints.json ({lang}) is empty.")
         return
 
+    # category is an untranslated key the app uses for avatar colours, so always take it
+    # from the English file in case a translation localised it.
+    en_categories = {}
+    if lang != "en":
+        with open(os.path.join(CONTENT_DIR, "saints", "en", "saints.json")) as f:
+            en_categories = {e["id"]: e["category"] for e in json.load(f)}
+
     for s in saints:
         conn.execute(
             "INSERT OR REPLACE INTO saints (id, language, name, feast_date, short_bio, full_bio, patronage, category, rank) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -2432,13 +2450,6 @@ def compile_saints(conn: sqlite3.Connection, lang: str) -> None:
 
 # This file contains the compile_divine_office function and helpers.
 # Append this to compile_content.py.
-    # category is an untranslated key the app uses for avatar colours, so always take it
-    # from the English file in case a translation localised it.
-    en_categories = {}
-    if lang != "en":
-        with open(os.path.join(CONTENT_DIR, "saints", "en", "saints.json")) as f:
-            en_categories = {e["id"]: e["category"] for e in json.load(f)}
-
 
 import os, re, json, sqlite3
 
@@ -4365,7 +4376,8 @@ def compile_divine_office(conn, lang: str = "la"):
     compline_blocks_by_day = {}
     if os.path.exists(minor_txt_path):
         day_map_comp = {"Dominica": 0, "Feria II": 1, "Feria III": 2, "Feria IV": 3,
-                        "Feria V": 4, "Feria VI": 5, "Sabbato": 6}
+                        "Feria V": 4, "Feria VI": 5, "Sabbato": 6,
+                 "Sabato": 6}  # misspelt in English Psalmi minor [Tertia]
         in_comp = False
         with open(minor_txt_path, encoding="utf-8") as fh:
             cur_day = None
@@ -4846,6 +4858,669 @@ def compile_divine_office(conn, lang: str = "la"):
                 )
                 field_resolved += 1
     print(f"    Cross-file @ ref resolution: {cross_resolved} hymn rows, {field_resolved} lectio/responsory cells resolved.")
+
+    _compile_little_hours(conn, lang)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Little hours (Prime, Terce, Sext, None)
+#
+# The weekly psalter cycle under the 1960 rubrics is built as one ferial row per
+# weekday (file "ferial/<dow>") plus its psalms. Seasonal texts are stored as
+# override rows (file "season/<key>", see _LITTLE_HOUR_SEASONS) whose non-NULL
+# columns the app lays over the ferial row; matins_antiphon there replaces the
+# psalm antiphon. Feast propers (including the proper chapters of Christmastide,
+# Ascensiontide and Pentecost) and Prime's Martyrology are not handled yet.
+#
+# Column use for these rows:
+#   invitatorium – opening (Deus in adjutorium, Gloria, Alleluia)
+#   hymn, capitulum, responsory_1 (short responsory), versus
+#   oratio       – Prime's fixed collect with its versicles; NULL for Terce/Sext/None,
+#                  which take the collect of the day (filled in by the app from Lauds)
+#   conclusio    – closing versicles
+#   supplemental – Prime only: the Office of Chapter prayers
+#   lectio_1     – Prime only: the short lesson
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _do_applies_1960(condition: str) -> bool:
+    """Whether a DivinumOfficium rubric condition selects the 1960 rubrics."""
+    c = condition.lower()
+    return "196" in c and "nisi" not in c
+
+
+def _do_apply_subs(text: str, subs: str) -> str:
+    """Apply DivinumOfficium's sed-style "s/PATTERN/REPLACEMENT/flags" substitutions."""
+    for m in re.finditer(r"s/((?:[^/\\]|\\.)*)/((?:[^/\\]|\\.)*)/(g?)", subs):
+        try:
+            text = re.sub(m.group(1), m.group(2).replace("\\", "\\\\"), text,
+                          count=0 if m.group(3) else 1)
+        except re.error:
+            pass
+    return text
+
+
+class _DoOffice:
+    """One DivinumOfficium office file (e.g. "Sancti/12-13") read under the 1960 rubrics,
+    with per-file fallback to Latin and getproprium-style fallback to its commune."""
+
+    _cache: dict = {}
+    # specials.pl getproprium: names looked up under another key in a Commune file
+    _COMMUNE_SUBSTITUTE = {"Versum Tertia": "Nocturn 2 Versum", "Versum Sexta": "Nocturn 3 Versum",
+                           "Versum Nona": "Versum 2"}
+
+    def __init__(self, rel: str, lang_dir: str):
+        self.rel, self.lang_dir = rel, lang_dir
+
+    @classmethod
+    def sections(cls, lang_dir: str, rel: str) -> dict:
+        key = (lang_dir, rel)
+        if key not in cls._cache:
+            path = os.path.join(REPO_ROOT, "divinum-officium", "web", "www", "horas", lang_dir, rel + ".txt")
+            secs, varied, cur = {}, set(), None
+            if os.path.exists(path):
+                with open(path, encoding="utf-8") as fh:
+                    for raw in fh:
+                        line = raw.rstrip("\n")
+                        if not secs and cur is None and line.startswith("@"):
+                            # Whole-file inheritance ("@Commune/C2" before any section)
+                            secs["__parent__"] = [line[1:].strip()]
+                            continue
+                        m = re.match(r"^\[([^\]]+)\]\s*(?:\((.*)\))?\s*$", line)
+                        if m:
+                            name, cond = m.group(1), m.group(2)
+                            if cond is None and name not in varied:
+                                cur = name
+                            elif cond is not None and _do_applies_1960(cond):
+                                cur = name
+                                varied.add(name)
+                            else:
+                                cur = None
+                                continue
+                            secs[cur] = []
+                            continue
+                        if cur is not None:
+                            secs[cur].append(line)
+            cls._cache[key] = secs
+        return cls._cache[key]
+
+    @staticmethod
+    def _resolve_conditions(lines: list) -> list:
+        out, i = [], 0
+        while i < len(lines):
+            t = lines[i].strip()
+            m = re.match(r"^\((sed|deinde|atque|si)?\s*([^)]*)\)\s*(.*)$", t)
+            if m and m.group(1) == "sed":
+                if _do_applies_1960(m.group(2)):
+                    if out:
+                        out.pop()
+                    if re.search(r"omittitur|omittuntur", m.group(2)):
+                        i += 1
+                        continue
+                    i += 1          # the alternative on the next line is taken
+                    continue
+                i += 2              # alternative for another rubric: skip it
+                continue
+            if m and m.group(1) is None and m.group(3):
+                if _do_applies_1960(m.group(2)):
+                    out.append(m.group(3))
+                i += 1
+                continue
+            if m:
+                i += 1              # bare rubric directive
+                continue
+            out.append(lines[i])
+            i += 1
+        return out
+
+    def exists(self) -> bool:
+        return bool(self.sections("Latin", self.rel))
+
+    def _own(self, name: str, rel: str, depth: int = 0):
+        """Section `name` of file `rel` (translation, else Latin), following @-references."""
+        for lang_dir in (self.lang_dir, "Latin"):
+            secs = self.sections(lang_dir, rel)
+            if name not in secs:
+                continue
+            lines = self._resolve_conditions(secs[name])
+            while lines and not lines[-1].strip():
+                lines.pop()
+            if lines and lines[0].startswith("@") and depth < 6:
+                m = re.match(r"^@([^:]*)(?::([^:]*))?(?::(.*))?$", lines[0].strip())
+                target = m.group(1) or rel
+                sec = (m.group(2) or name).strip()
+                ref = self._own(sec, target, depth + 1)
+                if ref is None:
+                    ref = _DoOffice(target, self.lang_dir).get(sec, depth + 1) or None
+                if ref and m.group(3):
+                    ref = _do_apply_subs("\n".join(ref), m.group(3)).split("\n")
+                return (ref or []) + lines[1:]
+            return lines
+        for lang_dir in (self.lang_dir, "Latin"):
+            parent = self.sections(lang_dir, rel).get("__parent__")
+            if parent and depth < 6:
+                return self._own(name, parent[0], depth + 1)
+        return None
+
+    def _field(self, rel: str, name: str) -> str:
+        lines = self._own(name, rel) or []
+        return lines[0] if lines else ""
+
+    def rank(self) -> float:
+        parts = _DoOffice(self.rel, "Latin")._field(self.rel, "Rank").split(";;")
+        try:
+            return float(parts[2])
+        except (IndexError, ValueError):
+            return 0.0
+
+    def rule(self) -> str:
+        return "\n".join(_DoOffice(self.rel, "Latin")._own("Rule", self.rel) or [])
+
+    def _communes(self) -> list:
+        """Commune chain from [Rank] "ex C6" / "vide C6" / "ex Sancti/12-25" (or [Rule])."""
+        chain, rel, latin = [], self.rel, _DoOffice(self.rel, "Latin")
+        for _ in range(5):
+            src = latin._field(rel, "Rank") + "\n" + "\n".join(latin._own("Rule", rel) or [])
+            m = re.search(r"(?:ex|vide)\s+(C[0-9a-z]+\b|(?:Sancti|Tempora|Commune)/[\w-]+|[A-Z][a-z]+\d[\w-]*)", src)
+            if not m:
+                break
+            nxt = m.group(1)
+            if "/" not in nxt:
+                # "C6" is a Commune; a bare stem like "Pasc0-0" is in the same directory.
+                nxt = f"Commune/{nxt}" if re.match(r"^C\d", nxt) else f"{rel.split('/')[0]}/{nxt}"
+            if nxt in chain or nxt == self.rel:
+                break
+            chain.append(nxt)
+            rel = nxt
+        return chain
+
+    def commune_rule(self) -> str:
+        latin = _DoOffice(self.rel, "Latin")
+        return "\n".join("\n".join(latin._own("Rule", c) or []) for c in self._communes()[:1])
+
+    def get(self, name: str, depth: int = 0) -> list:
+        own = self._own(name, self.rel, depth)
+        if own:
+            return own
+        for c in self._communes():
+            found = self._own(name, c, depth)
+            if found:
+                return found
+            sub = self._COMMUNE_SUBSTITUTE.get(name)
+            if sub and c.startswith("Commune/"):
+                found = self._own(sub, c, depth)
+                if found:
+                    return found
+        return []
+
+
+_LITTLE_HOURS = (
+    # (office_type, Psalmi minor section, Minor Special name, Latin title)
+    ("Prime", "Prima",  None,    "Prima"),
+    ("Terce", "Tertia", "Tertia", "Tertia"),
+    ("Sext",  "Sexta",  "Sexta",  "Sexta"),
+    ("None",  "Nona",   "Nona",   "Nona"),
+)
+
+# Seasonal overrides, keyed as the app computes them (LiturgicalSeason.kt):
+#   ant      – Psalmi minor section supplying the psalm antiphons (Prime/Terce/Sext/None
+#              take its 1st/2nd/3rd/5th line, as DivinumOfficium's psalmi_minor does)
+#   minor    – Minor Special prefix for Terce/Sext/None chapter, responsory, versicle
+#   prima    – Prima Special section for Prime's short lesson
+#   resp     – Prima Special "Responsory <x>" verse replacing "Qui sedes…" at Prime
+#   laus     – "Laus tibi, Domine" replaces Alleluia (Septuagesima to Holy Week)
+#   paschal  – add alleluias to short responsories and versicles
+# Christmastide, Ascensiontide and Pentecost have no psalter chapters for Terce/Sext/None
+# (they come from the day's proper), so Ascension and Pentecost fall back to Paschaltide's.
+_LITTLE_HOUR_SEASONS = {
+    **{f"Adv{w}": dict(ant=f"Adv{w}", minor="Adv", prima="Adv", resp="Adv") for w in range(1, 5)},
+    # Ferias of 17–23 December: proper antiphons per weekday (Monday = Adv42 … Saturday = Adv47)
+    **{f"Adv4-{dow}": dict(ant=f"Adv4{dow + 1}") for dow in range(1, 7)},
+    "Nat":   dict(prima="Nat", resp="Nat"),
+    "Epi":   dict(prima="Epi", resp="Epi"),
+    "Quadp": dict(laus=True),
+    "Quad":  dict(laus=True, ant="Quad", minor="Quad", prima="Quad"),
+    "Quad5": dict(laus=True, ant="Quad5", minor="Quad5", prima="Quad5"),
+    "Pasch": dict(ant="Pasch", minor="Pasch", prima="Pasch", resp="Pasch", paschal=True),
+    "Asc":   dict(ant="Pasch", minor="Pasch", prima="Asc", resp="Asc", paschal=True),
+    "Pent":  dict(ant="Pasch", minor="Pasch", prima="Pent", resp="Pent", paschal=True),
+}
+
+_PSALTER_DAYS = {"Dominica": 0, "Feria II": 1, "Feria III": 2, "Feria IV": 3,
+                 "Feria V": 4, "Feria VI": 5, "Sabbato": 6,
+                 "Sabato": 6}  # misspelt in English Psalmi minor [Tertia]
+
+
+def _compile_little_hours(conn, lang: str) -> None:
+    horas_root = os.path.join(REPO_ROOT, "divinum-officium", "web", "www", "horas")
+    lang_dir = "Latin" if lang == "la" else "English"
+
+    def load(rel):
+        files = []
+        for d in (lang_dir, "Latin"):
+            path = os.path.join(horas_root, d, rel)
+            files.append(_load_txt_sections(path) if os.path.exists(path) else {})
+        return files  # [preferred language, Latin fallback]
+
+    minor_special = load(os.path.join("Psalterium", "Special", "Minor Special.txt"))
+    prima_special = load(os.path.join("Psalterium", "Special", "Prima Special.txt"))
+    prayers = load(os.path.join("Psalterium", "Common", "Prayers.txt"))
+
+    def section(files, name, _depth=0):
+        """Lines of section `name` (or its `name_` base form), Roman 1960 variant only.
+
+        Falls back to Latin when the translation lacks the section, follows
+        same-file "@:Other" references, and drops "(sed rubrica …)" alternatives.
+        """
+        for f in files:
+            for key in (name, name + "_"):
+                lines = f.get(key)
+                if lines is None:
+                    continue
+                out, skip_next = [], False
+                for line in lines:
+                    if skip_next:
+                        skip_next = False
+                        continue
+                    stripped = line.strip()
+                    if stripped.startswith("(sed ") or stripped.startswith("(deinde "):
+                        skip_next = True
+                        continue
+                    if stripped.startswith("(") and stripped.endswith(")"):
+                        continue
+                    out.append(line)
+                if out and out[0].startswith("@:") and _depth < 5:
+                    ref = out[0][2:].split(":")[0].strip()
+                    return section(files, ref, _depth + 1)
+                return out
+        return []
+
+    gloria_lines = section(prayers, "Gloria")
+    gloria_v = gloria_lines[0] if gloria_lines else ""
+
+    def render(lines):
+        """DivinumOfficium markup -> display text."""
+        out = []
+        for line in lines:
+            t = line.rstrip()
+            if t.startswith("/:") and t.endswith(":/"):
+                continue                      # rubric
+            if t == "_":
+                out.append("")                # stanza break
+                continue
+            if t.startswith("&Gloria"):
+                out.append(gloria_v)          # "V. Glória Patri…" in short responsories
+                continue
+            if t.startswith("$") or t.startswith("&"):
+                continue                      # handled explicitly by callers
+            if t.startswith("!"):
+                t = t[1:]                     # scripture reference
+            for prefix in ("v. ", "r. "):
+                if t.startswith(prefix):
+                    t = t[len(prefix):]
+            if t.startswith("* "):
+                t = t[2:]                     # doxology marker in hymns
+            out.append(t)
+        return "\n".join(out).strip()
+
+    def prayer(name, start=0, end=None):
+        return render(section(prayers, name)[start:end])
+
+    deo_gratias = "R. Deo grátias." if lang == "la" else "R. Thanks be to God."
+    amen = "R. Amen."
+
+    opening = "\n".join([
+        prayer("Deus in adjutorium"),
+        render(section(prayers, "Alleluia")[:1]),  # per annum; "Laus tibi" belongs to Septuagesima–Lent
+    ])
+    dominus_vobiscum = prayer("Dominus", 0, 4)
+    conclusion = "\n".join([dominus_vobiscum, prayer("Benedicamus Domino"), prayer("Fidelium animae")])
+
+    # Psalm cycle from Psalmi minor.txt
+    psalmi_minor = load(os.path.join("Psalterium", "Psalmi", "Psalmi minor.txt"))
+
+    def psalter(sec_name):
+        lines = section(psalmi_minor, sec_name)
+        days, cur = {}, None
+        for line in lines:
+            if "=" in line:
+                label, ant = line.split("=", 1)
+                cur = _PSALTER_DAYS.get(label.strip())
+                if cur is not None:
+                    days[cur] = {"antiphon": ant.strip(), "refs": []}
+            elif line.strip() and cur is not None and not days[cur]["refs"]:
+                # e.g. "23,18(2-'7b'),18(8-'15b'),[46]". The bracketed psalm only
+                # replaces Lauds' displaced psalm on penitential ferias, so skip it;
+                # half-verse marks ('7b') are approximated to whole verses.
+                refs = [r.strip() for r in line.split(",")]
+                refs = [re.sub(r"[a-z']", "", r) for r in refs if r and not r.startswith("[")]
+                # Some translations drop the closing parenthesis ("41(7-12").
+                days[cur]["refs"] = [r + ")" if "(" in r and not r.endswith(")") else r for r in refs]
+        return days
+
+    day_labels = {0: "Dominica", 1: "Feria II", 2: "Feria III", 3: "Feria IV",
+                  4: "Feria V", 5: "Feria VI", 6: "Sabbato"}
+
+    conn.execute(
+        "DELETE FROM divine_office_psalms WHERE language=? AND office_type IN ('Prime','Terce','Sext','None')",
+        (lang,),
+    )
+    conn.execute(
+        "DELETE FROM divine_office WHERE language=? AND office_type IN ('Prime','Terce','Sext','None')",
+        (lang,),
+    )
+
+    rows = 0
+    for office_type, psalmi_sec, special_name, latin_title in _LITTLE_HOURS:
+        cycle = psalter(psalmi_sec)
+        for day in range(7):
+            entry = cycle.get(day)
+            if not entry:
+                continue
+            blocks = [
+                {"antiphon": entry["antiphon"] if i == 0 else None,
+                 "verses": _expand_psalm_ref(conn, ref, lang=lang)}
+                for i, ref in enumerate(entry["refs"])
+            ]
+            conn.execute(
+                "INSERT INTO divine_office_psalms (day, office_type, language, antiphon, psalms, psalm_text) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (day, office_type, lang, entry["antiphon"], ",".join(entry["refs"]),
+                 json.dumps(blocks, ensure_ascii=False)),
+            )
+
+            kind = "Dominica" if day == 0 else "Feria"
+            if office_type == "Prime":
+                hymn = render(section(prima_special, "Hymnus Prima"))
+                # specprima.pl: the 1960 rubrics always use the Sunday chapter at Prime.
+                capitulum_text = render(section(prima_special, "Dominica"))
+                capitulum = f"{capitulum_text}\n{deo_gratias}"
+                responsory = render(section(prima_special, "Responsory"))
+                versus = render(section(prima_special, "Versum"))
+                oratio = "\n".join([
+                    dominus_vobiscum,
+                    prayer("Oremus"),
+                    prayer("oratio_Domine"),
+                    prayer("Per Dominum"),
+                    dominus_vobiscum,
+                    prayer("Benedicamus Domino"),
+                ])
+                supplemental = "\n".join([
+                    prayer("Deus in adjutorium", 0, 2) + (" (iij)" if lang == "la" else " (thrice)"),
+                    prayer("Gloria"),
+                    prayer("Kyrie"),
+                    prayer("Pater noster"),
+                    prayer("respice"),
+                    prayer("Gloria"),
+                    prayer("Oremus"),
+                    prayer("dirigere"),
+                    amen,
+                ])
+                lectio = "\n".join([render(section(prima_special, "Per Annum")), prayer("Tu autem")])
+                conclusio = "\n".join([
+                    prayer("Adjutorium nostrum"),
+                    prayer("Benedicite"),
+                    prayer("benedictio Prima2"),
+                    amen,
+                ])
+            else:
+                hymn = render(section(minor_special, f"Hymnus {special_name}"))
+                capitulum_text = render(section(minor_special, f"{kind} {special_name}"))
+                capitulum = f"{capitulum_text}\n{deo_gratias}" if capitulum_text else None
+                responsory = render(section(minor_special, f"Responsory breve {kind} {special_name}"))
+                versus = render(section(minor_special, f"Versum {kind} {special_name}"))
+                oratio = None
+                supplemental = None
+                lectio = None
+                conclusio = conclusion
+
+            conn.execute(
+                """INSERT INTO divine_office
+                   (file, file_type, language, title, office_type, invitatorium, hymn,
+                    capitulum, responsory_1, versus, oratio, conclusio, supplemental, lectio_1)
+                   VALUES (?, 'ferial', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (f"ferial/{day}", lang, f"{day_labels[day]} — {latin_title}", office_type,
+                 opening, hymn, capitulum, responsory, versus, oratio, conclusio,
+                 supplemental, lectio),
+            )
+            rows += 1
+    print(f"  Little hours ({lang}): {rows} ferial offices (Prime, Terce, Sext, None).")
+
+    # ── Seasonal overrides ──────────────────────────────────────────────────
+    alleluia_1 = render(section(prayers, "Alleluia Simplex")).strip()   # ", allelúja."
+    alleluia_2 = render(section(prayers, "Alleluia Duplex")).strip()    # "Allelúja, allelúja."
+    has_alleluia = re.compile(r"allel[uú][ij]a[.!]?\s*$", re.IGNORECASE)
+
+    def with_alleluia(line, double):
+        if has_alleluia.search(line):
+            return line
+        body = line.rstrip().rstrip(".,;:")
+        return f"{body}, {alleluia_2[0].lower()}{alleluia_2[1:]}" if double else f"{body}{alleluia_1}"
+
+    def paschal_responsory(text):
+        """horas.pl postprocess_short_resp: double alleluia on the responsory,
+        and the response after its verse becomes "Allelúja, allelúja."."""
+        out, after_verse = [], False
+        for line in text.split("\n"):
+            if line.startswith("V.") and line.strip() != gloria_v.strip():
+                after_verse = True
+            elif line.startswith("R.") and after_verse:
+                line = f"R. {alleluia_2}"
+                after_verse = False
+            elif line.startswith("R"):
+                line = with_alleluia(line, double=True)
+            out.append(line)
+        return "\n".join(out)
+
+    def paschal_versicle(text):
+        return "\n".join(with_alleluia(l, double=False) if l[:2] in ("V.", "R.") else l
+                         for l in text.split("\n"))
+
+    def antiphon_set(name):
+        lines = [l for l in section(psalmi_minor, name) if l.strip()]
+        return [l.split("=", 1)[1].strip() if re.match(r"^\d+\s*=", l) else l.strip() for l in lines]
+
+    laus_opening = "\n".join([
+        prayer("Deus in adjutorium"),
+        render(section(prayers, "Alleluia")[1:2]),
+    ])
+    prime_responsory = render(section(prima_special, "Responsory"))
+    prime_versus = render(section(prima_special, "Versum"))
+    ant_index = {"Prime": 0, "Terce": 1, "Sext": 2, "None": 4}
+
+    season_rows = 0
+    for key, cfg in _LITTLE_HOUR_SEASONS.items():
+        ants = antiphon_set(cfg["ant"]) if "ant" in cfg else []
+        for office_type, _psalmi_sec, special_name, latin_title in _LITTLE_HOURS:
+            row = {}
+            if cfg.get("laus"):
+                row["invitatorium"] = laus_opening
+            i = ant_index[office_type]
+            if i < len(ants) and ants[i]:
+                row["matins_antiphon"] = ants[i]
+            if office_type == "Prime":
+                if "prima" in cfg:
+                    row["lectio_1"] = "\n".join([render(section(prima_special, cfg["prima"])), prayer("Tu autem")])
+                resp = prime_responsory
+                if "resp" in cfg:
+                    verse = render(section(prima_special, f"Responsory {cfg['resp']}"))
+                    resp_lines = resp.split("\n")
+                    resp_lines[2] = f"V. {verse}"
+                    resp = "\n".join(resp_lines)
+                if cfg.get("paschal"):
+                    resp = paschal_responsory(resp)
+                if resp != prime_responsory:
+                    row["responsory_1"] = resp
+                if cfg.get("paschal"):
+                    row["versus"] = paschal_versicle(prime_versus)
+            elif "minor" in cfg:
+                cap = render(section(minor_special, f"{cfg['minor']} {special_name}"))
+                if cap:
+                    row["capitulum"] = f"{cap}\n{deo_gratias}"
+                resp = render(section(minor_special, f"Responsory breve {cfg['minor']} {special_name}"))
+                vers = render(section(minor_special, f"Versum {cfg['minor']} {special_name}"))
+                if cfg.get("paschal"):
+                    resp, vers = paschal_responsory(resp), paschal_versicle(vers)
+                if resp:
+                    row["responsory_1"] = resp
+                if vers:
+                    row["versus"] = vers
+            if key == "Pent" and office_type == "Terce":
+                row["hymn"] = render(section(minor_special, "Hymnus Pasc7 Tertia"))
+            if not row:
+                continue
+            cols = list(row)
+            conn.execute(
+                f"""INSERT INTO divine_office (file, file_type, language, title, office_type, {", ".join(cols)})
+                    VALUES (?, 'season', ?, ?, ?, {", ".join("?" for _ in cols)})""",
+                (f"season/{key}", lang, f"{key} — {latin_title}", office_type, *row.values()),
+            )
+            season_rows += 1
+    print(f"  Little hours ({lang}): {season_rows} seasonal override rows.")
+
+    # ── Proper overrides (feasts and temporal days) ─────────────────────────
+    # One sparse row per Sancti/Tempora office, under that office's own file, holding
+    # only what the day's proper (or its commune) supplies. The app lays it over the
+    # ferial + seasonal hour. Mirrors DivinumOfficium's psalmi_minor, capitulum_minor,
+    # minor_reponsory and specprima for the 1960 rubrics.
+    proper_rows = 0
+    office_files = [r[0] for r in conn.execute(
+        "SELECT DISTINCT file FROM divine_office WHERE language=? AND (file LIKE 'sancti/%' OR file LIKE 'tempora/%') "
+        "ORDER BY file",
+        (lang,),
+    )]
+    for db_file in office_files:
+        kind, stem = db_file.split("/", 1)
+        office = _DoOffice(f"{kind.capitalize()}/{stem}", lang_dir)
+        if not office.exists():
+            continue
+        rank, rule, commune_rule = office.rank(), office.rule(), office.commune_rule()
+        sunday_psalms_rule = (re.search(r"Psalmi\s*(minores)*\s*Dominica", rule + "\n" + commune_rule, re.I)
+                              and not re.search(r"Psalmi\s*(minores)*\s*ex Psalterio", rule, re.I))
+        is_sunday = kind == "tempora" and stem.endswith("-0")
+        # 1960: Sunday psalms (and Lauds antiphons) at the little hours only from I class up,
+        # except on Sundays, which keep them.
+        first_class = rank >= 6 or is_sunday
+        lauds_ants = [re.sub(r";;.*", "", l).strip() for l in office.get("Ant Laudes") if l.strip()]
+        officium = office._own("Officium", office.rel) or []
+        title = officium[0].strip() if officium and officium[0].strip() else ""
+        if not title:
+            # Otherwise the name in [Rank] ("In Conceptione…;;Duplex I classis;;6.01;;ex C11")
+            for lang_office in (office, _DoOffice(office.rel, "Latin")):
+                name = lang_office._field(office.rel, "Rank").split(";;")[0].strip()
+                if name:
+                    title = name
+                    break
+        title = title or stem
+
+        for office_type, _psalmi_sec, special_name, latin_title in _LITTLE_HOURS:
+            hora = latin_title  # Prima / Tertia / Sexta / Nona
+            row = {}
+            proper_ant = office.get(f"Ant {hora}")
+            if proper_ant:
+                row["matins_antiphon"] = re.sub(r";;.*", "", proper_ant[0]).strip()
+            elif first_class and len(lauds_ants) >= 5:
+                row["matins_antiphon"] = lauds_ants[ant_index[office_type]]
+            if sunday_psalms_rule and first_class and "matins_antiphon" in row:
+                row["psalm_day"] = 0
+
+            if office_type == "Prime":
+                lectio = render(office.get("Lectio Prima"))
+                if lectio:
+                    row["lectio_1"] = "\n".join([lectio, prayer("Tu autem")])
+                verse = render(office.get("Versum Prima"))
+                if not verse and kind == "sancti":
+                    m = re.search(r"Doxology=(Nat|Epi|Pasch|Asc)", rule)
+                    key = m.group(1) if m else None
+                    mm, _, dd = stem[:5].partition("-")
+                    if mm == "12" and dd.isdigit() and 8 < int(dd) < 16 and int(dd) != 12:
+                        key = "Adv"   # specprima.pl: within the former Immaculate Conception octave
+                    if key:
+                        verse = render(section(prima_special, f"Responsory {key}"))
+                if verse:
+                    resp_lines = prime_responsory.split("\n")
+                    resp_lines[2] = verse if verse.startswith("V.") else f"V. {verse}"
+                    row["responsory_1"] = "\n".join(resp_lines)
+            else:
+                cap = render(office.get("Capitulum Laudes" if hora == "Tertia" else f"Capitulum {hora}"))
+                if cap:
+                    row["capitulum"] = f"{cap}\n{deo_gratias}"
+                resp = render(office.get(f"Responsory Breve {hora}"))
+                vers = render(office.get(f"Versum {hora}"))
+                if resp:
+                    row["responsory_1"] = resp
+                if vers:
+                    row["versus"] = vers
+
+            # Rule directives (specials.pl / psalmi.pl). An empty string suppresses the part.
+            if re.search(r"Minores sine Antiphona", rule, re.I):
+                row["matins_antiphon"] = ""
+            cv2 = re.search(r"Capitulum Versum 2(.*)$", rule, re.I | re.M)
+            if cv2 and not re.search(r"ad Laudes tantum|ad Laudes et Vesperas", cv2.group(1), re.I):
+                # A versicle (the Easter octave's "Hæc dies") stands in place of chapter,
+                # short responsory and versicle.
+                row["capitulum"] = render(office.get("Versum 2"))
+                row["responsory_1"] = row["versus"] = ""
+            omit = " ".join(re.findall(r"^Omit\b(.*)$", rule, re.I | re.M))
+            if re.search(r"\bIncipit\b", omit):
+                row["invitatorium"] = ""
+            if re.search(r"\bHymnus\b", omit):
+                row["hymn"] = ""
+            if re.search(r"\bCapitulum\b", omit) and not (cv2 and "capitulum" in row and row["capitulum"]):
+                row["capitulum"] = row["responsory_1"] = row["versus"] = ""
+            if re.search(r"\bConclusio", omit):
+                row["conclusio"] = ""
+            if office_type == "Prime":
+                if re.search(r"\bDe Offici", omit):
+                    row["supplemental"] = ""
+                if re.search(r"\bLectio\b", omit):
+                    row["lectio_1"] = ""
+
+            if not row:
+                continue
+            cols = list(row)
+            conn.execute(
+                f"""INSERT INTO divine_office (file, file_type, language, title, office_type, {", ".join(cols)})
+                    VALUES (?, ?, ?, ?, ?, {", ".join("?" for _ in cols)})""",
+                (db_file, kind, lang, f"{title} — {latin_title}", office_type, *row.values()),
+            )
+            proper_rows += 1
+    print(f"  Little hours ({lang}): {proper_rows} proper override rows.")
+
+    # ── Martyrology (read at Prime) ─────────────────────────────────────────
+    mart_dir = os.path.join(horas_root, lang_dir, "Martyrologium1960" if lang == "la" else "Martyrologium")
+
+    def mart_text(lines):
+        out = []
+        for line in lines:
+            t = line.rstrip()
+            if t.startswith("/:") and t.endswith(":/"):
+                continue
+            out.append("" if t == "_" else t)
+        return "\n".join(out).strip()
+
+    conn.execute("DELETE FROM martyrology WHERE language=?", (lang,))
+    mart_rows = 0
+    if os.path.isdir(mart_dir):
+        for fn in sorted(os.listdir(mart_dir)):
+            stem = fn[:-4]
+            path = os.path.join(mart_dir, fn)
+            if re.match(r"^\d\d-\d\d\.txt$", fn):
+                with open(path, encoding="utf-8") as fh:
+                    text = mart_text(fh.read().split("\n"))
+                conn.execute("INSERT OR REPLACE INTO martyrology (day, language, text) VALUES (?, ?, ?)",
+                             (stem, lang, text))
+                mart_rows += 1
+            elif fn == "Mobile.txt":
+                mobile_rel = os.path.basename(mart_dir) + "/Mobile"
+                for key, lines in _DoOffice.sections(lang_dir, mobile_rel).items():
+                    text = mart_text(lines)
+                    if text:
+                        conn.execute("INSERT OR REPLACE INTO martyrology (day, language, text) VALUES (?, ?, ?)",
+                                     (f"mobile/{key}", lang, text))
+        conclusion = "\n".join([render(section(prayers, "Conclmart")), deo_gratias])
+        conn.execute("INSERT OR REPLACE INTO martyrology (day, language, text) VALUES ('conclusion', ?, ?)",
+                     (lang, conclusion))
+    print(f"  Martyrology ({lang}): {mart_rows} days.")
 
 
 def _zero_sqlite_version_stamp(db_path: str) -> None:

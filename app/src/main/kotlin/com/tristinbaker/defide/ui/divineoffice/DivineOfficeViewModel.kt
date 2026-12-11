@@ -18,22 +18,64 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import com.tristinbaker.defide.data.divineoffice.LiturgicalSeason
+import com.tristinbaker.defide.data.divineoffice.Martyrology
+import com.tristinbaker.defide.data.divineoffice.PaschalAlleluia
 import java.time.LocalDate
 import javax.inject.Inject
+
+/** Office types of the little hours, as stored in divine_office.office_type. */
+val LITTLE_HOURS = listOf("Prime", "Terce", "Sext", "None")
+
+/** Lays a seasonal override row's non-null texts over a ferial little hour. */
+private fun DivineOffice.overlaidWith(season: DivineOffice) = copy(
+    invitatorium = season.invitatorium ?: invitatorium,
+    hymn = season.hymn ?: hymn,
+    capitulum = season.capitulum ?: capitulum,
+    responsory1 = season.responsory1 ?: responsory1,
+    versus = season.versus ?: versus,
+    lectio1 = season.lectio1 ?: lectio1,
+    matinsAntiphon = season.matinsAntiphon ?: matinsAntiphon,
+)
+
+/** Applies the seasonal overrides for the hour's type, in order. */
+private fun DivineOffice.withSeason(overrides: List<DivineOffice>) =
+    overrides.filter { it.officeType == officeType }.fold(this) { office, season -> office.overlaidWith(season) }
+
+/** Lays a feast's or temporal day's proper texts over the hour, taking on its identity. */
+private fun DivineOffice.withProper(proper: DivineOffice) = overlaidWith(proper).copy(
+    id = proper.id,
+    file = proper.file,
+    fileType = proper.fileType,
+    title = proper.title,
+    psalmDay = proper.psalmDay ?: psalmDay,
+)
+
+private fun DivineOffice.withPaschalAlleluias(): DivineOffice {
+    val latin = language == "la"
+    return copy(
+        responsory1 = responsory1?.let { PaschalAlleluia.responsory(it, latin) },
+        versus = versus?.let { PaschalAlleluia.versicle(it, latin) },
+    )
+}
 
 /**
  * Groups offices available for a date into the canonical offices of the day.
  *
- * Matins  – office_type = NULL (reading sections with lectio + responsory, no antiphons)
- * Laudes  – office_type = "Laudes"
- * Vespera – office_type = "Vespera"
- * (Prime / Terce / Sext / None / Completorium may be present as NULL entries with
- *  suitable titles — grouped under Matins for now as the current data is sparse.)
+ * Matins       – office_type = "Matins" (NULL rows are folded in too)
+ * Laudes       – office_type = "Laudes"
+ * Prime…None   – office_type = "Prime", "Terce", "Sext", "None" (ferial rows only for now)
+ * Vespera      – office_type = "Vespers" or "Vespera"
+ * Completorium – office_type = "Completorium" or "Compline"
  */
 data class DayOffices(
     val calendarEntry: DivineOfficeCalendar?,
     val matins: List<DivineOffice> = emptyList(),
     val laudes: List<DivineOffice> = emptyList(),
+    val prime: List<DivineOffice> = emptyList(),
+    val terce: List<DivineOffice> = emptyList(),
+    val sext: List<DivineOffice> = emptyList(),
+    val none: List<DivineOffice> = emptyList(),
     val vespera: List<DivineOffice> = emptyList(),
     val completorium: List<DivineOffice> = emptyList(),
     val hasData: Boolean = false,
@@ -123,7 +165,12 @@ class DivineOfficeViewModel @Inject constructor(
     private val dayOfWeek: Int get() = _selectedDate.value.dayOfWeek.value % 7
 
     fun selectOffice(office: DivineOffice) {
-        _selectedOffice.value = office
+        // Terce, Sext and None take the collect of the day, which is the one said at Lauds.
+        _selectedOffice.value = if (office.officeType in LITTLE_HOURS && office.officeType != "Prime" && office.oratio.isNullOrBlank()) {
+            office.copy(oratio = dayCollect(_dayOffices.value.laudes, office.file))
+        } else office
+        // Little hours of I class feasts and Sundays may take the Sunday psalms.
+        val psalmDay = if (office.officeType in LITTLE_HOURS) office.psalmDay ?: dayOfWeek else dayOfWeek
         viewModelScope.launch {
             val lang = language.value
             val rite = currentRite.value
@@ -133,16 +180,20 @@ class DivineOfficeViewModel @Inject constructor(
             val ot = if (rawOt == "Completorium") "Compline" else rawOt
 
             // Load English psalms (hymns/psalms/readings).
-            _selectedPsalms.value = repository.getFerialPsalms(dayOfWeek, ot, lang)
+            _selectedPsalms.value = repository.getFerialPsalms(psalmDay, ot, lang)
 
             // In Traditional mode, also load Latin psalms for antiphons and Latin office for hymn/prayers.
             if (rite == AppRite.TRADITIONAL) {
-                _selectedPsalmsLatin.value = repository.getFerialPsalmsLatin(dayOfWeek, ot)
+                _selectedPsalmsLatin.value = repository.getFerialPsalmsLatin(psalmDay, ot)
                 // Fetch Latin version of the same office for hymn + antiphons + oratio
                 val laOffices = repository.getOfficesByFilesLatin(
                     listOfNotNull(_dayOffices.value.calendarEntry?.temporaFile, _dayOffices.value.calendarEntry?.sanctiFile, _dayOffices.value.calendarEntry?.communeFile)
                 )
-                _selectedOfficeLatin.value = laOffices.find {
+                _selectedOfficeLatin.value = if (office.officeType in LITTLE_HOURS) {
+                    composeLittleHours(_selectedDate.value, "la", _dayOffices.value.calendarEntry?.sanctiFile)
+                        .find { it.officeType == office.officeType && it.file == office.file }
+                        ?.let { it.copy(oratio = it.oratio ?: dayCollect(laOffices.filter { o -> o.officeType == "Laudes" }, it.file)) }
+                } else laOffices.find {
                     it.officeType == office.officeType ||
                     (office.officeType == null && it.officeType == null)
                 }
@@ -151,6 +202,54 @@ class DivineOfficeViewModel @Inject constructor(
                 _selectedOfficeLatin.value = null
             }
         }
+    }
+
+    /**
+     * The day's collect from its Lauds: that of the same office when it has one, otherwise a
+     * feast or season over the ferial psalter row.
+     */
+    private fun dayCollect(laudes: List<DivineOffice>, file: String? = null): String? =
+        laudes.firstOrNull { it.file == file && !it.oratio.isNullOrBlank() }?.oratio
+            ?: laudes.sortedBy { it.file.startsWith("ferial/") }.firstOrNull { !it.oratio.isNullOrBlank() }?.oratio
+
+    /**
+     * The little hours for [date]: the weekday's psalter row, with the season's texts and then each
+     * proper office's (the temporal day first, then the saint's) laid over it. One office per proper,
+     * or the psalter office alone when the day has none.
+     */
+    private suspend fun composeLittleHours(date: LocalDate, lang: String, sanctiFile: String?): List<DivineOffice> {
+        val dow = date.dayOfWeek.value % 7
+        val ferialFile = "ferial/$dow"
+        val seasonFiles = LiturgicalSeason.littleHourOverlayFiles(date)
+        val properFiles = listOfNotNull(LiturgicalSeason.temporaFile(date)?.let { "tempora/$it" }, sanctiFile).distinct()
+        val allRows = repository.getOfficesByFiles(listOf(ferialFile) + seasonFiles + properFiles, lang)
+        val rows = allRows.filter { it.officeType in LITTLE_HOURS }
+        // Terce, Sext and None of a proper office say the collect of its Lauds.
+        val properCollects = allRows.filter { it.officeType == "Laudes" && it.file in properFiles && !it.oratio.isNullOrBlank() }
+            .associate { it.file to it.oratio }
+        val overrides = seasonFiles.flatMap { f -> rows.filter { it.file == f } }
+        val paschal = LiturgicalSeason.isPaschaltide(date)
+        val martyrology = martyrologyFor(date, lang)
+        return LITTLE_HOURS.flatMap { type ->
+            val base = rows.find { it.file == ferialFile && it.officeType == type }?.withSeason(overrides)
+                ?: return@flatMap emptyList()
+            val propers = properFiles.mapNotNull { f -> rows.find { it.file == f && it.officeType == type } }
+            (if (propers.isEmpty()) listOf(base) else propers.map { base.withProper(it) })
+                .map { if (type != "Prime" && it.oratio == null) it.copy(oratio = properCollects[it.file]) else it }
+                .map { if (paschal) it.withPaschalAlleluias() else it }
+                .map { if (type == "Prime") it.copy(martyrology = martyrology) else it }
+        }
+    }
+
+    /** The Martyrology read at Prime on [date]; the Triduum's rubrics omit it. */
+    private suspend fun martyrologyFor(date: LocalDate, lang: String): String? {
+        if (LiturgicalSeason.temporaFile(date) in setOf("Quad6-4", "Quad6-5", "Quad6-6")) return null
+        val read = date.plusDays(1)
+        val dayKey = "%02d-%02d".format(read.monthValue, read.dayOfMonth)
+        val mobileKey = Martyrology.mobileKey(date)
+        val texts = repository.getMartyrology(listOfNotNull(dayKey, mobileKey, "conclusion"), lang)
+        val entry = texts[dayKey] ?: return null
+        return Martyrology.assemble(date, lang == "la", entry, mobileKey?.let { texts[it] }, texts["conclusion"])
     }
 
     fun clearSelection() {
@@ -175,6 +274,7 @@ class DivineOfficeViewModel @Inject constructor(
                 it.officeType == null || it.officeType == "Matins"
             }
             val laudes = allOffices.filter { it.officeType == "Laudes" }
+            val littleHours = composeLittleHours(date, lang, calendarEntry?.sanctiFile).groupBy { it.officeType }
             val vespera = allOffices.filter {
                 it.officeType == "Vespers" || it.officeType == "Vespera"
             }
@@ -191,6 +291,10 @@ class DivineOfficeViewModel @Inject constructor(
                 calendarEntry = calendarEntry,
                 matins = matins,
                 laudes = laudes,
+                prime = littleHours["Prime"].orEmpty(),
+                terce = littleHours["Terce"].orEmpty(),
+                sext = littleHours["Sext"].orEmpty(),
+                none = littleHours["None"].orEmpty(),
                 vespera = vespera,
                 completorium = completorium,
                 hasData = allOffices.isNotEmpty(),

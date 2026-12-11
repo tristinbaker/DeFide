@@ -282,6 +282,7 @@ fun OfficeContentCard(
         "Vespers"  -> VespersContent(office, psalms, psalmsLatin, officeLatin, rite)
         "Matins"   -> MatinsContent(office, psalms, psalmsLatin, officeLatin, rite)
         "Compline", "Completorium" -> CompletoriumContent(office, psalms, psalmsLatin, officeLatin, rite)
+        in LITTLE_HOURS -> LittleHourContent(office, psalms, psalmsLatin, officeLatin, rite)
         else        -> DefaultOfficeContent(office, psalms, psalmsLatin, officeLatin, rite)
     }
 }
@@ -615,6 +616,90 @@ private fun CompletoriumContent(
         // 9. Antiphon to Mary
         AntiphonToMarySection(rite)
     }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  PRIME, TERCE, SEXT, NONE
+//  Column use is documented with _compile_little_hours in scripts/compile_content.py:
+//    1. Opening (invitatorium column)
+//    2. Hymn
+//    3. Psalms: one antiphon around three psalms, each with Gloria Patri
+//    4. Chapter, Short Responsory, Versicle
+//    5. Prime: its fixed collect, the Office of Chapter, the Short Lesson
+//       Terce/Sext/None: the collect of the day
+//    6. Conclusion
+// ─────────────────────────────────────────────────────────────────────────────
+@Composable
+private fun LittleHourContent(
+    office: DivineOffice,
+    psalms: List<DivineOfficePsalm>,
+    psalmsLatin: List<DivineOfficePsalm>,
+    officeLatin: DivineOffice?,
+    rite: AppRite,
+) {
+    // Latin prayers and antiphons in Traditional, as for the other hours.
+    fun text(pick: DivineOffice.() -> String?): String? =
+        if (rite == AppRite.TRADITIONAL) officeLatin?.pick() ?: office.pick() else office.pick()
+
+    // Parts a day's rubrics omit (the Easter octave, the Triduum) are stored blank and hidden.
+    @Composable
+    fun part(label: String, value: String?, highlighted: Boolean = false) {
+        if (!value.isNullOrBlank()) OfficeField(label = label, value = value, highlighted = highlighted)
+    }
+
+    OfficeCard {
+        part("Opening", text { invitatorium })
+        part("Hymn", text { hymn })
+
+        val row = psalms.firstOrNull { it.officeType == office.officeType }
+        val latinRow = psalmsLatin.firstOrNull { it.officeType == office.officeType }
+        // A seasonal or proper override (matinsAntiphon) replaces the psalter antiphon; blank means none.
+        val antiphon = if (rite == AppRite.TRADITIONAL) {
+            officeLatin?.matinsAntiphon ?: latinRow?.antiphon ?: office.matinsAntiphon ?: row?.antiphon
+        } else office.matinsAntiphon ?: row?.antiphon
+        LittleHourPsalmsSection(row?.parseBlocks()?.blocks.orEmpty(), antiphon, rite)
+
+        part("Chapter", text { capitulum })
+        part("Short Responsory", text { responsory1 })
+        part("Versicle", text { versus })
+
+        if (office.officeType == "Prime") {
+            part("Collect", text { oratio }, highlighted = true)
+            part("Martyrology", text { martyrology })
+            part("Office of Chapter", text { supplemental })
+            part("Short Lesson", text { lectio1 })
+        } else {
+            part("Collect", office.oratio, highlighted = true)
+        }
+        part("Conclusion", text { conclusio })
+    }
+}
+
+@Composable
+private fun LittleHourPsalmsSection(blocks: List<PsalmBlock>, antiphon: String?, rite: AppRite) {
+    SectionHeader("Psalms")
+    val clean = antiphon.sanitizeOfficeField()
+    if (!clean.isNullOrBlank()) {
+        SectionSubtext(clean)
+        Spacer(modifier = Modifier.height(4.dp))
+    }
+    for ((idx, block) in blocks.withIndex()) {
+        if (idx > 0) Spacer(modifier = Modifier.height(12.dp))
+        block.verses.joinToString("\n").formatVerses().forEach { verse ->
+            Text(
+                text = verse,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        GloriaPatriLine(rite)
+    }
+    if (!clean.isNullOrBlank()) {
+        Spacer(modifier = Modifier.height(4.dp))
+        SectionSubtext(clean)
+    }
+    SectionDivider()
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
