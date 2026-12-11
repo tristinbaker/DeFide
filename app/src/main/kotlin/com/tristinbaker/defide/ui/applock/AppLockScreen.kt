@@ -3,6 +3,7 @@ package com.tristinbaker.defide.ui.applock
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+import androidx.activity.compose.BackHandler
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,6 +54,9 @@ fun AppLockScreen(onUnlocked: () -> Unit) {
             .build()
         prompt.authenticate(info)
     }
+
+    // The app stays composed underneath, so keep Back from navigating it while locked.
+    BackHandler { (context as? FragmentActivity)?.moveTaskToBack(true) }
 
     LaunchedEffect(Unit) {
         val canAuthenticate = BiometricManager.from(context)

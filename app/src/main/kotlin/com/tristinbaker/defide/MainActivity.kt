@@ -5,9 +5,13 @@ import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -55,10 +59,16 @@ class MainActivity : FragmentActivity() {
             }
             val isLocked by appLockManager.isLocked.collectAsState()
             DeFideTheme(theme = prefs.theme, font = prefs.appFont) {
-                if (prefs.appLockEnabled && isLocked) {
-                    AppLockScreen(onUnlocked = { appLockManager.unlock() })
-                } else {
-                    DeFideApp()
+                val showLock = prefs.appLockEnabled && isLocked
+                // Draw the lock screen over the app rather than in place of it, so the
+                // navigation back stack (e.g. an in-progress Rosary) survives unlocking.
+                Box(Modifier.fillMaxSize()) {
+                    Box(if (showLock) Modifier.clearAndSetSemantics {} else Modifier) {
+                        DeFideApp()
+                    }
+                    if (showLock) {
+                        AppLockScreen(onUnlocked = { appLockManager.unlock() })
+                    }
                 }
             }
         }
